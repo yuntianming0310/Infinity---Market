@@ -1,36 +1,63 @@
-import { useAuth } from '@/providers/AuthProvider'
-import { forwardRef } from 'react'
-import toast from 'react-hot-toast'
-import { Link, LinkProps, useLocation } from 'react-router-dom'
+import { forwardRef, type MouseEvent } from 'react'
+import {
+  createPath,
+  Link as RouterLink,
+  NavLink as RouterNavLink,
+  useNavigation,
+  type LinkProps,
+  type NavLinkProps,
+} from 'react-router-dom'
 
-interface ITransitionLinkProps extends LinkProps {
-  children: React.ReactNode
-  to: string
-  needProtected?: boolean
+function useTransitionClick(onClick: LinkProps['onClick']) {
+  const { location: pending } = useNavigation()
+
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    const link = event.currentTarget
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey ||
+      (link.target && link.target !== '_self') ||
+      link.origin !== window.location.origin
+    )
+      return
+
+    // Reselecting the current page can still close a menu or focus search.
+    onClick?.(event)
+    if (event.defaultPrevented) return
+
+    // The resolved href includes the product id, filters and any fragment.
+    if (
+      link.href === window.location.href ||
+      (pending && createPath(link) === createPath(pending))
+    ) {
+      event.preventDefault()
+    }
+  }
 }
 
-const TransitionLink = forwardRef<HTMLAnchorElement, ITransitionLinkProps>(
-  ({ children, to, needProtected = false, ...props }, ref) => {
-    const location = useLocation()
-    const { user } = useAuth()
+const TransitionLink = forwardRef<HTMLAnchorElement, LinkProps>(
+  ({ onClick, ...props }, ref) => (
+    <RouterLink
+      viewTransition
+      {...props}
+      ref={ref}
+      onClick={useTransitionClick(onClick)}
+    />
+  )
+)
 
-    function handleClick(e: React.MouseEvent<HTMLAnchorElement>) {
-      if (location.pathname === to) {
-        e.preventDefault()
-      }
-
-      if (needProtected && !user) {
-        e.preventDefault()
-        toast.error('Please sign in to enter the page.')
-      }
-    }
-
-    return (
-      <Link to={to} ref={ref} onClick={handleClick} {...props} viewTransition>
-        {children}
-      </Link>
-    )
-  }
+export const NavLink = forwardRef<HTMLAnchorElement, NavLinkProps>(
+  ({ onClick, ...props }, ref) => (
+    <RouterNavLink
+      viewTransition
+      {...props}
+      ref={ref}
+      onClick={useTransitionClick(onClick)}
+    />
+  )
 )
 
 export default TransitionLink

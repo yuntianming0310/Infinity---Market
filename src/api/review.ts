@@ -1,3 +1,4 @@
+import type { Review } from '@/types'
 import axiosInstance from '@/api'
 
 export async function createReview({
@@ -13,13 +14,19 @@ export async function createReview({
   content: string
   rating: number
 }) {
-  const res = await axiosInstance.post('/reviews', {
-    product: productId,
-    order: orderId,
-    orderItem: orderItemId,
-    rating,
-    content,
-  })
+  const res = await axiosInstance.post<unknown, { data: { data: Review } }>(
+    '/reviews',
+    {
+      product: productId,
+      order: orderId,
+      orderItem: orderItemId,
+      rating,
+      content,
+    }
+  )
 
-  return res.data.data
+  const review = res.data.data
+  if (review.orderItem !== orderItemId || review.rating !== rating)
+    throw new Error('Invalid review response')
+  return review
 }

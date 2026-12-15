@@ -1,0 +1,162 @@
+.product-page {
+  padding-block: 36px 80px;
+}
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 7%;
+  margin: 34px 0 64px;
+}
+.display-case {
+  display: grid;
+  place-items: center;
+  background: var(--mist);
+  border-radius: 28px;
+  aspect-ratio: 1.15;
+}
+.display-case .card-art {
+  width: 88%;
+  transform: translate(-4%, -3%);
+}
+.display-case > img {
+  max-height: 500px;
+  object-fit: contain;
+}
+.detail-copy {
+  display: grid;
+  gap: 22px;
+  justify-items: start;
+}
+.detail-copy h1 {
+  font-size: clamp(32px, 4.35vw, 64px);
+  letter-spacing: -0.05em;
+}
+.detail-copy .price {
+  font-size: 26px;
+}
+.description {
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--gray);
+  max-width: 23em;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.purchase {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.quantity {
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  display: flex;
+  align-items: center;
+}
+.quantity span {
+  min-width: 26px;
+  text-align: center;
+}
+.quantity button {
+  display: grid;
+  width: 44px;
+  height: 48px;
+  place-items: center;
+}
+.quantity button:disabled {
+  opacity: 0.35;
+}
+.preview-note {
+  font-size: 14px;
+  color: var(--gray);
+}
+@media (max-width: 920px) {
+  .detail {
+    gap: 4%;
+  }
+  .purchase {
+    gap: 10px;
+  }
+  .purchase .button {
+    padding-inline: 18px;
+    gap: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .product-page {
+    padding-top: 20px;
+  }
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+    margin: 24px 0;
+  }
+  .detail-copy {
+    gap: 16px;
+  }
+  .purchase {
+    width: 100%;
+  }
+  .purchase .button {
+    flex: 1;
+    white-space: nowrap;
+  }
+}
+
+.denominations {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+.denominations button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  border-radius: 14px;
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  transition:
+    border-color 0.16s,
+    background 0.16s,
+    box-shadow 0.16s;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.denominations button[aria-pressed='true'] {
+  background: var(--mist);
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.denominations button:hover {
+  border-color: var(--ink);
+}
+.denominations small {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 6px;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 6px;
+  font-size: 11px;
+  vertical-align: 2px;
+}
+@media (max-width: 760px) {
+  .detail-copy h1 {
+    font-size: clamp(31px, 10vw, 52px);
+  }
+}
+@media (max-width: 365px) {
+  .purchase .button {
+    padding-inline: 12px;
+  }
+  .quantity button {
+    width: 36px;
+  }
+  .denominations button {
+    padding-inline: 12px;
+  }
+}

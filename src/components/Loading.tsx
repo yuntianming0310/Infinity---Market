@@ -1,9 +1,9 @@
-function Loading() {
+import { useLanguage } from '@/storefront/preferences'
+export default function Loading() {
+  const { t } = useLanguage()
   return (
-    <div className='flex items-center justify-center h-screen'>
-      <div className='animate-spin rounded-full h-32 w-32 border-t-2 border-b-2 border-gray-900'></div>
+    <div className='loading' role='status'>
+      {t('Loading…', '加载中…')}
     </div>
   )
 }
-
-export default Loading

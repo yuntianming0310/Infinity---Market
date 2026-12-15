@@ -1,103 +1,55 @@
 import { create } from 'zustand'
-
-type ProductItem = {
-  product: {
-    category: string
-    createdAt: string
-    description: string
-    imageCover: string
-    images: string[]
-    isFeatured: boolean
-    name: string
-    price: number
-    tags: string[]
-    __v: number
-    _id: string
-  }
-  quantity: number
-  updatedAt?: string
-}
+import { getCartInfo, type CartItem } from '@/api/carts'
+import type { User } from '@/providers/AuthProvider/context'
 
 interface CartState {
-  products: ProductItem[]
-  setProducts: (products: ProductItem[]) => void
-  addProduct: (item: ProductItem) => void
-  removeProduct: (id: string) => void
-  updateProductQuantity: (id: string, quantity: number) => void
-  clearCart: () => void
+  owner: User | null
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  products: CartItem[]
+  load: (owner: User) => Promise<void>
+  clear: () => void
+  save: (item: CartItem) => void
 }
 
-const useCartStore = create<CartState>(set => ({
-  products: [],
-
-  setProducts(products: ProductItem[]) {
-    const sortedProducts = products
-      .slice()
-      .sort(
-        (a, b) =>
-          new Date(b.updatedAt!).getTime() - new Date(a.updatedAt!).getTime()
-      )
-
-    return set({ products: sortedProducts })
-  },
-
-  addProduct(item) {
-    return set(state => {
-      const isExist = state.products.find(
-        el => el.product._id === item.product._id
-      )
-
-      if (isExist) {
-        return {
-          products: state.products.map(el =>
-            el.product._id === item.product._id
-              ? { ...el, quantity: el.quantity + item.quantity }
-              : el
-          ),
-        }
-      }
-
-      return { products: [...state.products, item] }
-    })
-  },
-
-  removeProduct(id) {
-    return set(state => ({
-      products: state.products.filter(item => item.product._id !== id),
-    }))
-  },
-
-  updateProductQuantity(id, quantity) {
-    return set(state => ({
-      products: state.products.map(item =>
-        item.product._id === id ? { ...item, quantity } : item
-      ),
-    }))
-  },
-
-  clearCart() {
-    return set({ products: [] })
-  },
-}))
-
-export const useCartProducts = () => useCartStore(state => state.products)
-
-export const useCartActions = () => {
-  const setProducts = useCartStore(state => state.setProducts)
-  const addProduct = useCartStore(state => state.addProduct)
-  const removeProduct = useCartStore(state => state.removeProduct)
-  const updateProductQuantity = useCartStore(
-    state => state.updateProductQuantity
-  )
-  const clearCart = useCartStore(state => state.clearCart)
-  const isCartEmpty = useCartStore(state => state.products.length === 0)
-
+// The user object belongs to one login, even when the same account signs in again.
+export const useCartStore = create<CartState>(set => {
+  let pending: AbortController | undefined
   return {
-    setProducts,
-    addProduct,
-    removeProduct,
-    updateProductQuantity,
-    isCartEmpty,
-    clearCart,
+    owner: null,
+    status: 'idle',
+    products: [],
+    async load(owner) {
+      pending?.abort()
+      pending = new AbortController()
+      const { signal } = pending
+      set({ owner, status: 'loading', products: [] })
+      try {
+        const products = await getCartInfo(signal)
+        if (signal.aborted) return
+        products.sort((a, b) =>
+          (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
+        )
+        set({ products, status: 'ready' })
+      } catch {
+        if (!signal.aborted) set({ status: 'error' })
+      }
+    },
+    clear() {
+      pending?.abort()
+      set({ owner: null, products: [], status: 'idle' })
+    },
+    save(item) {
+      set(({ products }) => {
+        const index = products.findIndex(
+          row => row.product._id === item.product._id
+        )
+        const next = products.slice()
+        if (item.quantity === 0) {
+          if (index >= 0) next.splice(index, 1)
+        } else if (index < 0) next.push(item)
+        else next[index] = item
+        return { products: next }
+      })
+    },
   }
-}
+})

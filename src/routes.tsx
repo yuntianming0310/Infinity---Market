@@ -1,59 +1,57 @@
 import { createBrowserRouter } from 'react-router-dom'
-import { ComponentType, lazy, Suspense } from 'react'
-import Loading from '@/components/Loading'
+import App from '@/App'
 
-const App = lazy(() => import('@/App.tsx'))
-const Home = lazy(() => import('@/pages/Home'))
-const Market = lazy(() => import('@/pages/Market'))
-const ProductView = lazy(() => import('@/pages/ProductView'))
-const Connect = lazy(() => import('@/pages/Connect'))
-const Cart = lazy(() => import('@/pages/Cart'))
-const Order = lazy(() => import('@/pages/Order'))
-const NotFound = lazy(() => import('@/pages/NotFound'))
-
-const lazyLoad = (Component: React.LazyExoticComponent<ComponentType>) => {
-  return (
-    <Suspense fallback={<Loading />}>
-      <Component />
-    </Suspense>
-  )
-}
-
-const router = createBrowserRouter([
-  {
-    path: '/',
-    element: lazyLoad(App),
-    children: [
-      {
-        path: '/',
-        element: lazyLoad(Home),
-      },
-      {
-        path: 'market',
-        element: lazyLoad(Market),
-      },
-      {
-        path: 'product',
-        element: lazyLoad(ProductView),
-      },
-      {
-        path: 'connect',
-        element: lazyLoad(Connect),
-      },
-      {
-        path: 'cart',
-        element: lazyLoad(Cart),
-      },
-      {
-        path: 'order',
-        element: lazyLoad(Order),
-      },
-      {
-        path: '*',
-        element: lazyLoad(NotFound),
-      },
-    ],
-  },
-])
-
+const router = createBrowserRouter(
+  [
+    {
+      path: '/',
+      Component: App,
+      children: [
+        {
+          index: true,
+          lazy: async () => ({
+            Component: (await import('@/pages/Home')).default,
+          }),
+        },
+        {
+          path: 'market',
+          lazy: async () => ({
+            Component: (await import('@/pages/Market')).default,
+          }),
+        },
+        {
+          path: 'product',
+          lazy: async () => ({
+            Component: (await import('@/pages/ProductView')).default,
+          }),
+        },
+        {
+          path: 'cart',
+          lazy: async () => ({
+            Component: (await import('@/pages/Cart')).default,
+          }),
+        },
+        {
+          path: 'order',
+          lazy: async () => ({
+            Component: (await import('@/pages/Order')).default,
+          }),
+        },
+        {
+          path: 'connect',
+          lazy: async () => ({
+            Component: (await import('@/pages/Connect')).default,
+          }),
+        },
+        {
+          path: '*',
+          lazy: async () => ({
+            Component: (await import('@/pages/NotFound')).default,
+          }),
+        },
+      ],
+    },
+  ],
+  { future: { v7_relativeSplatPath: true } }
+)
 export default router

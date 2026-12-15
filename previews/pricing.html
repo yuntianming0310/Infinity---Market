@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Infinity · 定价预览</title>
+    <link rel="icon" href="/infinity.svg" />
+    <link rel="stylesheet" href="/src/main.css" />
+    <style>
+      body {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+      }
+      .wrap {
+        max-width: 1100px;
+      }
+      header,
+      .bar,
+      .switch,
+      .option,
+      .number,
+      .total,
+      .pass,
+      .params,
+      .calculator label,
+      .rate {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .option,
+      .total,
+      .pass,
+      .rate {
+        justify-content: space-between;
+      }
+      header {
+        min-height: 82px;
+        gap: 16px;
+      }
+      .bar {
+        gap: 20px;
+      }
+      .switch {
+        border-radius: 100px;
+        background: var(--mist);
+        padding: 4px;
+      }
+      .switch button {
+        font-size: 13px;
+        color: var(--gray);
+        padding: 7px 16px;
+        border-radius: 100px;
+      }
+      .switch button[aria-pressed='true'] {
+        color: var(--paper);
+        background: var(--ink);
+      }
+      #lang {
+        font-size: 14px;
+        font-weight: 600;
+        min-width: 30px;
+      }
+      .offer {
+        display: grid;
+        grid-template-columns: 1.1fr 1fr;
+        gap: 7%;
+        align-items: center;
+        margin: clamp(30px, 5vw, 76px) auto;
+      }
+      .product {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-height: 100%;
+        isolation: isolate;
+        background: var(--showcase);
+        border-radius: 26px;
+      }
+      .product img {
+        width: 96%;
+        transform: translate(-4%, -3%);
+        filter: drop-shadow(0 22px 14px var(--shadow));
+      }
+      .product .eyebrow {
+        position: absolute;
+        left: 28px;
+        top: 26px;
+        font-size: 11px;
+      }
+      .product figcaption {
+        position: absolute;
+        bottom: 24px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 14px;
+        color: var(--gray);
+      }
+      .product b {
+        color: var(--ink);
+        font-weight: 550;
+      }
+      h1 {
+        margin: 8px 0 14px;
+        font-size: clamp(34px, 4vw, 54px);
+        letter-spacing: -0.04em;
+      }
+      p,
+      small,
+      .rate {
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--gray);
+      }
+      small {
+        display: block;
+      }
+      #packs {
+        display: grid;
+        gap: 10px;
+        margin: 24px 0;
+      }
+      .option {
+        padding: 12px 18px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        gap: 8px;
+        min-height: 76px;
+        transition:
+          border-color 0.18s,
+          background 0.18s;
+      }
+      .option:hover {
+        border-color: var(--gray);
+      }
+      .option[aria-pressed='true'] {
+        border-color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--ink);
+        background: var(--mist);
+      }
+      .number {
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        font-size: 19px;
+        font-weight: 550;
+      }
+      .number::before {
+        content: '';
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 1px solid var(--gray);
+      }
+      [aria-pressed='true'] .number::before {
+        background: var(--ink);
+        border: 3px solid var(--mist);
+        outline: 1px solid var(--ink);
+      }
+      .bonus {
+        font-size: 12px;
+        border-radius: 7px;
+        padding: 3px 7px;
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .amount {
+        text-align: right;
+        white-space: nowrap;
+        font-weight: 600;
+        font-size: 20px;
+        letter-spacing: -0.025em;
+      }
+      .amount small {
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0;
+      }
+      .total {
+        gap: 8px;
+        font-size: 16px;
+      }
+      .total strong {
+        font-size: 22px;
+        letter-spacing: -0.03em;
+      }
+      .pass,
+      .calculator {
+        border-top: 1px solid var(--line);
+        padding: 32px 0;
+      }
+      .pass {
+        gap: 24px;
+      }
+      .pass .copy {
+        flex: 1;
+      }
+      .pass h2 {
+        font-size: 24px;
+        margin-bottom: 7px;
+      }
+      .calendar {
+        width: 96px;
+        height: auto;
+      }
+      .calculator summary {
+        cursor: pointer;
+        font-size: 17px;
+        font-weight: 550;
+      }
+      .params {
+        margin: 24px 0 15px;
+        gap: 20px 45px;
+        flex-wrap: wrap;
+      }
+      .params label {
+        gap: 12px;
+        font-size: 14px;
+      }
+      select,
+      input {
+        font: inherit;
+        color: var(--ink);
+        border-radius: 9px;
+        border: 1px solid var(--line);
+        padding: 9px 12px;
+        background: var(--paper);
+      }
+      input {
+        width: 107px;
+      }
+      .rate {
+        border-top: 1px solid var(--line);
+        padding: 24px 0 38px;
+        gap: 14px;
+        flex-wrap: wrap;
+        font-size: 13px;
+      }
+      .rate a {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .rate button {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      @media (max-width: 800px) {
+        .wrap {
+          width: 90%;
+        }
+        header {
+          min-height: 68px;
+        }
+        .bar {
+          gap: 11px;
+        }
+        .switch button {
+          padding: 6px 10px;
+          font-size: 12px;
+        }
+        .offer {
+          grid-template-columns: 1fr;
+          gap: 28px;
+          max-width: 540px;
+          margin: 16px auto 36px;
+        }
+        .product {
+          min-height: auto;
+          height: clamp(225px, 59vw, 315px);
+          overflow: hidden;
+        }
+        .product img {
+          position: absolute;
+          top: 4%;
+          left: 0;
+          height: 85%;
+          width: 100%;
+          object-fit: contain;
+          transform: translateX(-3%);
+        }
+        .product .eyebrow {
+          top: 13px;
+          left: 18px;
+          font-size: 10px;
+        }
+        .product figcaption {
+          bottom: 10px;
+          font-size: 13px;
+        }
+        #packs {
+          margin: 18px 0;
+        }
+        .option {
+          padding: 10px 14px;
+          min-height: 68px;
+        }
+        .pass {
+          gap: 16px;
+          padding: 24px 0;
+        }
+        .calendar {
+          display: none;
+        }
+        .pass h2 {
+          font-size: 21px;
+        }
+        .number,
+        .amount {
+          font-size: 17px;
+        }
+      }
+      @media (max-width: 390px) {
+        .wordmark span {
+          display: none;
+        }
+        .number {
+          gap: 7px;
+          font-size: 15px;
+        }
+        .option {
+          padding-inline: 10px;
+        }
+        .bonus {
+          font-size: 11px;
+          padding: 2px 5px;
+        }
+        .pass {
+          align-items: start;
+        }
+        .total {
+          font-size: 14px;
+        }
+        .total strong {
+          font-size: 19px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="wrap">
+      <a class="wordmark" href="/" aria-label="Infinity"
+        ><img src="/infinity.svg" width="40" height="24" alt="" /><span>Infinity</span></a
+      >
+      <div class="bar">
+        <div class="switch" role="group" aria-label="货币显示 / Currency display">
+          <button id="dual" aria-pressed="true"></button>
+          <button id="single" aria-pressed="false"></button>
+        </div>
+        <button id="lang">EN</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="offer">
+        <figure class="product">
+          <span class="eyebrow" id="preview"></span>
+          <img id="token" src="/cards/credits-220.webp" width="1680" height="1344" alt="" />
+          <figcaption id="includes"></figcaption>
+        </figure>
+        <div>
+          <h1 id="title"></h1>
+          <p id="intro"></p>
+          <div id="packs" role="group" aria-labelledby="title"></div>
+          <div class="total" aria-live="polite" id="total"></div>
+        </div>
+      </section>
+      <section class="pass">
+        <img class="calendar" width="96" height="77" src="/cards/gpt.webp" alt="" />
+        <div class="copy">
+          <h2 id="passName"></h2>
+          <p id="term"></p>
+        </div>
+        <div class="amount" id="passPrice"></div>
+      </section>
+      <details class="calculator">
+        <summary id="settings"></summary>
+        <div class="params">
+          <label
+            ><span id="variant"></span>
+            <select id="quantity">
+              <option>200</option>
+              <option selected>220</option>
+              <option>225</option>
+              <option>240</option>
+            </select>
+          </label>
+          <label
+            >US$1 = CN¥
+            <input
+              id="rate"
+              type="number"
+              step="0.0001"
+              min="0.0001"
+              max="999"
+              required
+              value="6.7066"
+          /></label>
+        </div>
+        <p id="comparison" aria-live="polite"></p>
+        <p id="combined"></p>
+      </details>
+      <footer class="rate">
+        <span
+          ><a
+            id="source"
+            href="https://www.xinhuanet.com/20261215/e380a3a2cc304adaac46324a90b024f5/c.html"
+            target="_blank"
+            rel="noreferrer"
+          ></a>
+          · <span id="rateText"></span
+        ></span>
+        <button id="reset"></button>
+      </footer>
+    </main>
+    <script type="module">
+      const get = id => document.getElementById(id)
+      const theme = matchMedia('(prefers-color-scheme: dark)')
+      const applyTheme = () =>
+        (document.documentElement.dataset.theme = theme.matches ? 'dark' : 'light')
+      theme.addEventListener('change', applyTheme)
+      applyTheme()
+      // Daily reference in ten-thousandths of CNY per USD. No payment or live quote.
+      const reference = 67066
+      const passPrice = 349
+      let rate = reference,
+        english = false,
+        dual = true,
+        selected = 2
+      const t = (zh, en) => (english ? en : zh)
+      const yuan = price => t('¥', 'CN¥') + price
+      function displayPrice(price) {
+        const usd = '≈ US$' + (Math.round((price * 1e6) / rate) / 100).toFixed(2)
+        return dual ? yuan(price) + '<small>' + usd + '</small>' : t(yuan(price), usd)
+      }
+      const credits = value => value + ' Credits'
+      const put = (id, zh, en) => (get(id).textContent = t(zh, en))
+      const buttons = [10, 25, 50, 100].map((price, i) => {
+        const button = document.createElement('button')
+        button.className = 'option'
+        button.onclick = () => {
+          selected = i
+          render()
+        }
+        get('packs').append(button)
+        return { price, button }
+      })
+      function render() {
+        document.documentElement.lang = t('zh-CN', 'en')
+        document.title = t('Infinity · 定价预览', 'Infinity · Pricing preview')
+        put('dual', '双币参考', 'Both')
+        put('single', '跟随语言', 'By language')
+        get('dual').setAttribute('aria-pressed', String(dual))
+        get('single').setAttribute('aria-pressed', String(!dual))
+        put('lang', 'EN', '中文')
+        put('preview', '定价预览', 'Pricing preview')
+        get('title').textContent = 'Infinity Credits'
+        put(
+          'intro',
+          '每 ¥1 可购 4 Credits，以下数量已含赠送部分。',
+          'Get 4 Credits per yuan. Totals include any bonus Credits.'
+        )
+        const mid = Number(get('quantity').value)
+        const amounts = [40, 100, mid, 500]
+        buttons.forEach(({ price, button }, i) => {
+          const bonus = amounts[i] - 4 * price
+          const badge = bonus > 0 ? '<span class="bonus">+' + (bonus * 25) / price + '%</span>' : ''
+          button.innerHTML =
+            '<span class="number">' +
+            credits(amounts[i]) +
+            badge +
+            '</span><span class="amount">' +
+            displayPrice(price) +
+            '</span>'
+          button.setAttribute('aria-pressed', String(i === selected))
+        })
+        const value = amounts[selected]
+        const plate = [40, 100, 220, 500].includes(value) ? 'credits-' + value : 'credits'
+        get('token').src = '/cards/' + plate + '.webp'
+        const price = buttons[selected].price
+        const extra = amounts[selected] - price * 4
+        get('includes').innerHTML = extra
+          ? t(
+              credits(price * 4) + ' + <b>赠 ' + credits(extra) + '</b>',
+              price * 4 + ' base + <b>' + extra + ' bonus Credits</b>'
+            )
+          : t('每 ¥1 获得 <b>4 Credits</b>', '<b>4 Credits</b> per CN¥1')
+        get('total').innerHTML =
+          '<span>' +
+          t('应付金额', 'Total in CNY') +
+          ' · ' +
+          credits(amounts[selected]) +
+          '</span><strong>' +
+          yuan(price) +
+          '</strong>'
+        put('passName', 'GPT 30 天订阅', 'GPT 30-Day Pass')
+        put(
+          'term',
+          '人民币固定价，美元金额仅供参考。',
+          'Fixed price in CNY. USD estimates are for reference only.'
+        )
+        get('passPrice').innerHTML = displayPrice(passPrice)
+        put('settings', '试算档位与汇率', 'Compare packs and rates')
+        put('variant', '¥50 档的 Credits 数量', 'Credits for CN¥50')
+        put(
+          'comparison',
+          '买一份 ¥50 比买两份 ¥25 多 ' +
+            credits(mid - 200) +
+            '。买一份 ¥100 比买两份 ¥50 多 ' +
+            credits(500 - 2 * mid) +
+            '。',
+          'One CN¥50 pack gives ' +
+            (mid - 200) +
+            ' more Credits than two CN¥25 packs. One CN¥100 pack gives ' +
+            (500 - 2 * mid) +
+            ' more than two CN¥50 packs.'
+        )
+        const combined = yuan(passPrice + price)
+        put(
+          'combined',
+          'GPT 30 天订阅和所选的 ' + credits(amounts[selected]) + ' 合计 ' + combined + '。',
+          'The 30-day pass and ' + credits(amounts[selected]) + ' together cost ' + combined + '.'
+        )
+        put('source', '2026-12-15 中间价', 'Dec 15, 2026 reference rate')
+        get('rateText').textContent =
+          (rate === reference ? '' : t('模拟汇率 ', 'Custom rate ')) +
+          'US$1 = CN¥' +
+          (rate / 1e4).toFixed(4)
+        put('reset', '恢复建议值', 'Reset defaults')
+      }
+      get('lang').onclick = () => {
+        english = !english
+        render()
+      }
+      get('dual').onclick = () => {
+        dual = true
+        render()
+      }
+      get('single').onclick = () => {
+        dual = false
+        render()
+      }
+      get('quantity').onchange = () => {
+        selected = 2
+        render()
+      }
+      get('rate').oninput = e => {
+        if (e.target.validity.valid) {
+          rate = Math.round(e.target.valueAsNumber * 1e4)
+          render()
+        }
+      }
+      get('rate').onchange = e => {
+        if (!e.target.validity.valid) e.target.value = (rate / 1e4).toFixed(4)
+      }
+      get('reset').onclick = () => {
+        selected = 2
+        dual = true
+        rate = reference
+        get('rate').value = '6.7066'
+        get('quantity').value = '220'
+        render()
+      }
+      render()
+    </script>
+  </body>
+</html>

@@ -4,7 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // Concurrent dev, showcase and Playwright servers must not replace each other's React bundles.
+  cacheDir: `node_modules/.vite/${mode}`,
   plugins: [react(), tailwindcss()],
   server: {
     strictPort: false,
@@ -15,4 +17,4 @@ export default defineConfig({
     },
     extensions: ['.js', '.jsx', '.ts', '.tsx'],
   },
-})
+}))

@@ -1,212 +1,326 @@
-import { gsap } from 'gsap'
-import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Star } from 'lucide-react'
+import { useState } from 'react'
+import Link from '@/components/TransitionLink'
+import { ChevronDown, Star } from 'lucide-react'
 
-import { Order } from '@/types'
-import { formatAddress, formatDate } from '@/pages/Order/utils'
-import Modal from '@/components/Modal'
+import { useLanguage } from '@/storefront/preferences'
+import { productUrl } from '@/storefront/catalog'
+import { useProducts } from '@/storefront/products'
+import type { Order, Review } from '@/types'
+import {
+  formatAddress,
+  formatDate,
+  formatDateTime,
+  formatOrderStatus,
+  formatUsd,
+} from '@/pages/Order/utils'
+import OrderReviewModal from '@/pages/Order/components/OrderReviewModal'
 import RatingReview from '@/pages/Order/components/RatingReview'
 import ReviewDisplay from '@/pages/Order/components/ReviewDisplay'
 
 interface OrderItemRowProps {
   order: Order
-  onReviewSubmit: () => void
+  defaultExpanded?: boolean
+  onReviewSubmit: (review: Review) => void
 }
 
-function OrderItemRow({ order, onReviewSubmit }: OrderItemRowProps) {
-  const [isExpanded, setIsExpanded] = useState(false)
-  const detailsRef = useRef(null)
-  const contentRef = useRef(null)
-
-  const tl = useRef<gsap.core.Timeline | null>(null)
-
-  useEffect(() => {
-    if (detailsRef.current) {
-      gsap.set(detailsRef.current, { height: 0 })
-
-      tl.current = gsap
-        .timeline({ paused: true })
-        .to(detailsRef.current, {
-          height: 'auto',
-          duration: 0.3,
-          ease: 'power2.out',
-        })
-        .to(
-          detailsRef.current,
-          {
-            opacity: 1,
-            ease: 'power2.out',
-          },
-          0.1
-        )
-    }
-
-    return () => {
-      if (tl.current) {
-        tl.current.kill()
+function OrderItemRow({
+  order,
+  defaultExpanded = false,
+  onReviewSubmit,
+}: OrderItemRowProps) {
+  const { lang, t } = useLanguage()
+  const { localize } = useProducts()
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded)
+  const [reviewId, setReviewId] = useState<string | null>(null)
+  const [pendingIds, setPendingIds] = useState<string[]>([])
+  const items = order.items ?? []
+  const activeReviewItem = items.find(item => item._id === reviewId)
+  const activeProduct = activeReviewItem?.product
+    ? {
+        ...localize(activeReviewItem.product),
+        name: activeReviewItem.name || activeReviewItem.product.name,
       }
-    }
-  }, [])
+    : null
 
-  useEffect(() => {
-    if (tl.current) {
-      if (isExpanded) {
-        tl.current.play()
-      } else {
-        tl.current.reverse()
-      }
-    }
-  }, [isExpanded])
-
-  const toggleExpand = () => {
-    setIsExpanded(!isExpanded)
+  function closeReview() {
+    setReviewId(current => (current === reviewId ? null : current))
   }
-
-  const visibleItems = order.items.slice(0, 3)
-  const hasMoreItems = order.items.length > 3
+  function markPending(pending: boolean) {
+    if (!reviewId) return
+    setPendingIds(ids =>
+      pending ? [...ids, reviewId] : ids.filter(id => id !== reviewId)
+    )
+  }
+  const visibleItems = items.slice(0, 3)
+  const extraCount = Math.max(0, items.length - 3)
+  const totalUnits = items.reduce((sum, item) => sum + item.quantity, 0)
+  const shortId = order._id ? order._id.slice(-8).toUpperCase() : 'ORDER'
+  const displayDate = formatDate(order.paidAt || order.createdAt, lang)
+  const fullTimestamp = formatDateTime(order.paidAt || order.createdAt, lang)
+  const formattedAddress = formatAddress(order.shippingAddress)
+  const detailsId = `inf-ord-details-${order._id}`
 
   return (
-    <div className='mb-6 border-b border-gray-300'>
-      <div className='flex items-center justify-between py-4'>
-        <div className='flex items-center space-x-2'>
-          {visibleItems.map(item => (
-            <div
-              key={item.name}
-              className='w-64 aspect-square flex items-center justify-center'
-            >
-              <img
-                src={item.product.imageCover}
-                alt='image of product'
-                className='max-w-full max-h-full object-cover'
-              />
-            </div>
-          ))}
-          {hasMoreItems && (
-            <div className='text-gray-400'>
-              {order.items.length - 3} more item...
+    <article className='inf-ord-card'>
+      <button
+        type='button'
+        className='inf-ord-card-trigger'
+        onClick={() => setIsExpanded(prev => !prev)}
+        aria-expanded={isExpanded}
+        aria-controls={detailsId}
+      >
+        <div className='inf-ord-card-left'>
+          {visibleItems.length > 0 && (
+            <div className='inf-ord-thumbs'>
+              {visibleItems.map(item => {
+                const localized = item.product ? localize(item.product) : null
+                return (
+                  <div key={item._id} className='inf-ord-thumb-mini'>
+                    {localized?.imageCover ? (
+                      <img
+                        src={localized.imageCover}
+                        alt={item.name || localized.name}
+                        loading='lazy'
+                      />
+                    ) : (
+                      <span className='inf-ord-thumb-fallback'>
+                        {t('Item', '商品')}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+              {extraCount > 0 && (
+                <span className='inf-ord-thumb-more'>+{extraCount}</span>
+              )}
             </div>
           )}
-        </div>
 
-        <div className='flex items-center space-x-4'>
-          <span className=''>${order.totalAmount.toFixed(2)}</span>
-          <button
-            className='p-1'
-            onClick={toggleExpand}
-            aria-label={
-              isExpanded ? 'Collapse order details' : 'Expand order details'
-            }
-          >
-            {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-          </button>
-        </div>
-      </div>
-
-      <div ref={detailsRef} className='overflow-hidden mt-8 opacity-0'>
-        <div ref={contentRef} className='pb-4'>
-          <div className='grid grid-cols-5 place-items-center text-3xl font-medium'>
-            <span>Product</span>
-            <span>Quantity</span>
-            <span>Price</span>
-            <span>Total Price</span>
-            <span>Rating & Review</span>
-          </div>
-          {order.items.map(item => (
-            <div
-              key={item.name}
-              className='grid grid-cols-5 items-center place-items-center'
-            >
-              <div className='flex items-center space-x-4'>
-                <div className='w-64 aspect-square flex items-center justify-center'>
-                  <img
-                    src={item.product.imageCover}
-                    alt='image of product'
-                    className='max-w-full max-h-full object-cover'
-                  />
-                </div>
-              </div>
-
-              <div>{item.quantity}</div>
-
-              <div>${item.price.toFixed(2)}</div>
-
-              <div>${(item.price * item.quantity).toFixed(2)}</div>
-
-              <div>
-                <Modal.Open opens={`review-${item._id}`}>
-                  {({ onOpenWindow }) => (
-                    <button
-                      className={`
-        text-[1.6rem] font-medium
-        transition-all duration-300
-        rounded-lg px-6 py-3
-        transform hover:scale-105
-        flex items-center gap-2
-        ${
-          item.review
-            ? 'bg-gradient-to-r from-blue-50 to-indigo-50 text-indigo-600 hover:from-blue-100 hover:to-indigo-100 border border-indigo-100'
-            : 'bg-gradient-to-r from-amber-300 to-orange-300 text-[#000000dd] hover:from-amber-400 hover:to-orange-400 shadow-sm hover:shadow-md'
-        }
-      `}
-                      onClick={onOpenWindow}
-                    >
-                      {item.review ? (
-                        <>
-                          <Star className='w-5 h-5 fill-indigo-500' />
-                          View Review
-                        </>
-                      ) : (
-                        <>
-                          <Star className='w-5 h-5' />
-                          Leave a Review
-                        </>
-                      )}
-                    </button>
-                  )}
-                </Modal.Open>
-              </div>
-            </div>
-          ))}
-
-          {order.items.map(item => (
-            <Modal.Window key={item._id} name={`review-${item._id}`}>
-              {({ onCloseModal }) =>
-                item.review ? (
-                  <ReviewDisplay product={item.product} review={item.review} />
-                ) : (
-                  <RatingReview
-                    product={item.product}
-                    orderId={order._id}
-                    orderItemId={item._id}
-                    onCloseModal={onCloseModal}
-                    onReviewSubmit={onReviewSubmit}
-                  />
-                )
-              }
-            </Modal.Window>
-          ))}
-
-          <div className='mt-8 px-56'>
-            <div className='flex justify-between py-2'>
-              <span className='text-gray-600'>total price</span>
-              <span className='font-medium'>
-                ${order.totalAmount.toFixed(2)}
+          <div className='inf-ord-meta-summary'>
+            <div className='inf-ord-id-row'>
+              <span className='inf-ord-id'>
+                {t(`Order #${shortId}`, `订单 #${shortId}`)}
+              </span>
+              <span
+                className={`inf-ord-status ${
+                  order.status === 'cancelled' ? 'inf-ord-status-cancelled' : ''
+                }`}
+              >
+                {formatOrderStatus(order.status, lang)}
               </span>
             </div>
+            <div className='inf-ord-submeta'>
+              {t(
+                `${displayDate} · ${totalUnits} ${
+                  totalUnits === 1 ? 'item' : 'items'
+                }`,
+                `${displayDate} · 共 ${totalUnits} 件`
+              )}
+            </div>
+          </div>
+        </div>
 
-            <div className='flex justify-between py-2'>
-              <span className='text-gray-600'>place time</span>
-              <span>{formatDate(order.paidAt!)}</span>
+        <div className='inf-ord-card-right'>
+          <span className='inf-ord-total'>{formatUsd(order.totalAmount)}</span>
+          <span
+            className={`inf-ord-chevron ${
+              isExpanded ? 'inf-ord-chevron-open' : ''
+            }`}
+            aria-hidden='true'
+          >
+            <ChevronDown size={16} strokeWidth={1.75} />
+          </span>
+        </div>
+      </button>
+
+      <div
+        id={detailsId}
+        className={`inf-ord-collapse ${
+          isExpanded ? 'inf-ord-collapse-open' : ''
+        }`}
+      >
+        <div className='inf-ord-collapse-inner'>
+          <div className='inf-ord-details'>
+            <div>
+              {items.map(item => {
+                const product = item.product ? localize(item.product) : null
+                const title = item.name || product?.name || t('Item', '商品')
+                const detailUrl = product?._id ? productUrl(product) : null
+
+                return (
+                  <div key={item._id} className='inf-ord-item-row'>
+                    {detailUrl && product ? (
+                      <Link
+                        to={detailUrl}
+                        state={{ id: product._id }}
+                        className='inf-ord-item-thumb'
+                        aria-label={t(`View ${title}`, `查看 ${title}`)}
+                      >
+                        {product.imageCover ? (
+                          <img
+                            src={product.imageCover}
+                            alt={title}
+                            loading='lazy'
+                          />
+                        ) : (
+                          <span className='inf-ord-thumb-fallback'>
+                            {t('Item', '商品')}
+                          </span>
+                        )}
+                      </Link>
+                    ) : (
+                      <div className='inf-ord-item-thumb'>
+                        <span className='inf-ord-thumb-fallback'>
+                          {t('Item', '商品')}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className='min-w-0'>
+                      {detailUrl && product ? (
+                        <Link
+                          to={detailUrl}
+                          state={{ id: product._id }}
+                          className='inf-ord-item-title'
+                        >
+                          {title}
+                        </Link>
+                      ) : (
+                        <div className='inf-ord-item-title'>{title}</div>
+                      )}
+                      <div className='inf-ord-item-caption'>
+                        {t(
+                          `${formatUsd(item.price)} each`,
+                          `单价 ${formatUsd(item.price)}`
+                        )}
+                      </div>
+                    </div>
+
+                    <div className='inf-ord-item-mobile-meta'>
+                      <div className='inf-ord-item-metric'>
+                        {t(`Qty ${item.quantity}`, `数量 ${item.quantity}`)}
+                      </div>
+
+                      <div className='inf-ord-item-subtotal'>
+                        {formatUsd(item.price * item.quantity)}
+                      </div>
+
+                      <div>
+                        {(item.review ||
+                          (product?._id && order.status !== 'cancelled')) && (
+                          <button
+                            type='button'
+                            className={`inf-ord-pill-btn ${
+                              item.review ? '' : 'inf-ord-pill-btn-dark'
+                            }`}
+                            disabled={pendingIds.includes(item._id)}
+                            onClick={() => setReviewId(item._id)}
+                          >
+                            <Star
+                              size={14}
+                              strokeWidth={1.75}
+                              className={item.review ? 'fill-current' : ''}
+                            />
+                            <span>
+                              {item.review
+                                ? t('View review', '查看评价')
+                                : t('Write review', '撰写评价')}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
 
-            <div className='flex justify-between py-2'>
-              <span className='text-gray-600'>address</span>
-              <span>{formatAddress(order.shippingAddress!)}</span>
+            <div className='inf-ord-receipt'>
+              <div>
+                <div className='inf-ord-receipt-label'>
+                  {t('Order reference', '订单编号')}
+                </div>
+                <div className='inf-ord-receipt-value'>#{shortId}</div>
+              </div>
+
+              <div>
+                <div className='inf-ord-receipt-label'>
+                  {t('Recorded', '记录时间')}
+                </div>
+                <div className='inf-ord-receipt-value'>{fullTimestamp}</div>
+              </div>
+
+              {order.paymentMethod && (
+                <div>
+                  <div className='inf-ord-receipt-label'>
+                    {t('Method', '支付方式')}
+                  </div>
+                  <div className='inf-ord-receipt-value'>
+                    {order.paymentMethod}
+                  </div>
+                </div>
+              )}
+
+              {formattedAddress && (
+                <div>
+                  <div className='inf-ord-receipt-label'>
+                    {t('Shipping address', '收货地址')}
+                  </div>
+                  <div className='inf-ord-receipt-value'>
+                    {formattedAddress}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <div className='inf-ord-receipt-label'>
+                  {t('Total', '总计')}
+                </div>
+                <div className='inf-ord-receipt-value'>
+                  {formatUsd(order.totalAmount)} USD
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+
+      <OrderReviewModal
+        isOpen={Boolean(activeReviewItem)}
+        title={
+          activeReviewItem?.review
+            ? t('Submitted review', '已提交的评价')
+            : t('Write a review', '撰写评价')
+        }
+        onClose={closeReview}
+      >
+        {activeReviewItem &&
+          (activeReviewItem.review ? (
+            <ReviewDisplay
+              product={
+                activeProduct ?? {
+                  name: activeReviewItem.name,
+                  imageCover: '',
+                  category: '',
+                }
+              }
+              review={activeReviewItem.review}
+              onCloseModal={closeReview}
+            />
+          ) : (
+            activeProduct && (
+              <RatingReview
+                product={activeProduct}
+                onPending={markPending}
+                orderId={order._id}
+                orderItemId={activeReviewItem._id}
+                onCloseModal={closeReview}
+                onReviewSubmit={onReviewSubmit}
+              />
+            )
+          ))}
+      </OrderReviewModal>
+    </article>
   )
 }
 

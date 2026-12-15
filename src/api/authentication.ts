@@ -1,3 +1,4 @@
+import type { User } from '@/providers/AuthProvider/context'
 import axiosInstance from '@/api'
 
 export async function signup({
@@ -11,12 +12,15 @@ export async function signup({
   password: string
   confirmPassword: string
 }) {
-  const res = await axiosInstance.post('/users/signup', {
-    name,
-    email,
-    password,
-    passwordConfirm: confirmPassword,
-  })
+  const res = await axiosInstance.post<unknown, { data: { user: User } }>(
+    '/users/signup',
+    {
+      name,
+      email,
+      password,
+      passwordConfirm: confirmPassword,
+    }
+  )
 
   return res
 }
@@ -28,22 +32,33 @@ export async function login({
   email: string
   password: string
 }) {
-  const res = await axiosInstance.post('/users/login', {
-    email,
-    password,
-  })
+  const res = await axiosInstance.post<unknown, { data: { user: User } }>(
+    '/users/login',
+    {
+      email,
+      password,
+    }
+  )
 
   return res
 }
 
 export async function isLoggedIn() {
-  const res = await axiosInstance.get('/users/isLoggedIn')
+  const res = await axiosInstance.get<
+    unknown,
+    {
+      isAuthenticated: boolean
+      data: { user: User }
+    }
+  >('/users/isLoggedIn', { timeout: 4000 })
 
   return res
 }
 
 export async function logout() {
-  const res = await axiosInstance.get('/users/logout')
+  const res = await axiosInstance.get<unknown, { status: string }>(
+    '/users/logout'
+  )
 
   return res
 }

@@ -1,40 +1,22 @@
 import axios from 'axios'
-import toast from 'react-hot-toast'
+
+export const previewOnly = import.meta.env.MODE === 'showcase'
 
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_BASE_URL,
-  timeout: 60 * 1000,
+  timeout: 12000,
   withCredentials: true,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  headers: { 'Content-Type': 'application/json' },
 })
 
-axiosInstance.interceptors.request.use(
-  config => {
-    return config
-  },
-  error => {
-    return Promise.reject(error)
-  }
-)
+axiosInstance.interceptors.response.use(response => response.data)
 
-axiosInstance.interceptors.response.use(
-  response => {
-    return response.data
-  },
-  error => {
-    if (error.response?.status === 401 && !error.config._hasErrorHandler) {
-      toast.error("You're not logged in yet! Please log in first.")
-    }
-
-    const errorResponse = error.response?.data || {
-      message: error.message || 'An unexpected error occurred',
-      status: 'error',
-    }
-
-    return Promise.reject(errorResponse)
-  }
-)
+// Only surface client-facing API messages. Transport errors use translated copy.
+export function apiMessage(error: unknown): string | undefined {
+  if (!axios.isAxiosError(error) || !error.response) return
+  const { status, data } = error.response
+  if (status >= 400 && status < 500 && typeof data?.message === 'string')
+    return data.message
+}
 
 export default axiosInstance

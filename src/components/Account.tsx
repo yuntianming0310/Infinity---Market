@@ -1,0 +1,211 @@
+import { useLanguage } from '@/storefront/preferences'
+import { apiMessage, previewOnly } from '@/api'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import Link from '@/components/TransitionLink'
+import { ArrowRight, X } from 'lucide-react'
+import { login, signup, logout } from '@/api/authentication'
+import { useAuth } from '@/providers/AuthProvider'
+
+export default function AccountDialog({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const el = dialog.current
+    if (el && !el.open) el.showModal()
+  }, [])
+
+  async function close() {
+    const el = dialog.current
+    if (!el?.open) return
+    // Keep the native focus trap and backdrop until the exit finishes.
+    el.dataset.closing = ''
+    await Promise.allSettled(
+      el.getAnimations().map(animation => animation.finished)
+    )
+    if (el.open) el.close()
+  }
+
+  return (
+    <dialog
+      className='account-dialog'
+      ref={dialog}
+      aria-labelledby='account-title'
+      onClose={onClose}
+      onCancel={event => {
+        event.preventDefault()
+        void close()
+      }}
+      onClick={event => {
+        if (event.target === event.currentTarget) void close()
+      }}
+    >
+      <Account close={close} />
+    </dialog>
+  )
+}
+
+function Account({ close }: { close: () => Promise<void> }) {
+  const { t } = useLanguage()
+  const { user, setUser, isLoading } = useAuth()
+  const [register, setRegister] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<[string, string] | null>(null)
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (previewOnly || pending || isLoading) return
+    const form = new FormData(event.currentTarget)
+    const value = (key: string) => String(form.get(key) ?? '')
+    const data = {
+      name: value('name').trim(),
+      email: value('email').trim(),
+      password: value('password'),
+      confirmPassword: value('confirm'),
+    }
+    if (register && data.password !== data.confirmPassword)
+      return setError(['Your passwords don’t match.', '两次输入的密码不一致。'])
+    setError(null)
+    setPending(true)
+    try {
+      if (user) {
+        const response = await logout()
+        if (response?.status !== 'success')
+          throw new Error('Invalid logout response')
+        await close()
+        setUser(null)
+      } else {
+        const res = await (register
+          ? signup(data)
+          : login({ email: data.email, password: data.password }))
+        const account = res?.data?.user
+        if (
+          !account?._id ||
+          typeof account.email !== 'string' ||
+          typeof account.name !== 'string'
+        )
+          throw new Error('Invalid account response')
+        await close()
+        setUser(account)
+      }
+    } catch (err) {
+      const message = apiMessage(err)
+      if (!message) {
+        setError([
+          'Account services are unavailable. Please try again later.',
+          '账户服务暂时不可用，请稍后再试。',
+        ])
+      } else {
+        setError([
+          message,
+          user
+            ? '退出失败，请重试。'
+            : register
+              ? '注册失败，请检查账户信息。'
+              : '登录失败，请检查邮箱和密码。',
+        ])
+      }
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <form onSubmit={submit} className='account'>
+      <button
+        type='button'
+        className='icon close'
+        onClick={close}
+        aria-label={t('Close', '关闭')}
+      >
+        <X />
+      </button>
+      <h2 id='account-title'>
+        {user
+          ? user.name
+          : register
+            ? t('Create account', '注册账户')
+            : t('Sign in', '登录')}
+      </h2>
+      {previewOnly && (
+        <p>
+          {t(
+            'Account services are off in this preview.',
+            '预览模式下暂不支持登录和注册。'
+          )}
+        </p>
+      )}
+      {user ? (
+        <>
+          <p>{user.email}</p>
+          <Link
+            className='text-link'
+            to='/order'
+            onClick={event => {
+              // A route snapshot should not include the top-layer backdrop.
+              const link = event.currentTarget
+              if (link.href === window.location.href) void close()
+              else link.closest('dialog')?.close()
+            }}
+          >
+            {t('My orders', '我的订单')} <ArrowRight />
+          </Link>
+        </>
+      ) : (
+        <>
+          {register && (
+            <label>
+              {t('Name', '姓名')}
+              <input required name='name' autoComplete='name' maxLength={60} />
+            </label>
+          )}
+          <label>
+            {t('Email', '邮箱')}
+            <input required name='email' type='email' autoComplete='email' />
+          </label>
+          <label>
+            {t('Password', '密码')}
+            <input
+              required
+              name='password'
+              type='password'
+              autoComplete={register ? 'new-password' : 'current-password'}
+              minLength={register ? 8 : undefined}
+            />
+          </label>
+          {register && (
+            <label>
+              {t('Confirm password', '确认密码')}
+              <input
+                required
+                name='confirm'
+                type='password'
+                autoComplete='new-password'
+              />
+            </label>
+          )}
+        </>
+      )}
+      {error && <p role='alert'>{t(...error)}</p>}
+      <button className='button' disabled={previewOnly || pending || isLoading}>
+        {pending || isLoading
+          ? t('Please wait…', '请稍候…')
+          : user
+            ? t('Sign out', '退出登录')
+            : register
+              ? t('Create account', '注册账户')
+              : t('Sign in', '登录')}
+      </button>
+      {!user && (
+        <button
+          type='button'
+          disabled={pending}
+          onClick={() => {
+            setRegister(!register)
+            setError(null)
+          }}
+        >
+          {register
+            ? t('Already registered? Sign in', '已有账户？登录')
+            : t('Create an account', '注册新账户')}
+        </button>
+      )}
+    </form>
+  )
+}

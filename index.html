@@ -1,13 +1,21 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/infinity.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Infinity</title>
+    <meta name="description" content="Explore Infinity subscriptions and credit packs." />
+    <script>
+      // Apply the saved appearance before any styles or React chunks load.
+      {
+        let mode
+        try { mode = localStorage.getItem('infinity.theme') } catch {}
+        const dark = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+      }
+    </script>
+    <style>html[data-theme="dark"] { color-scheme: dark; background-color: #101012; }</style>
+    <title>Infinity Store</title>
   </head>
   <body>
     <div id="root"></div>

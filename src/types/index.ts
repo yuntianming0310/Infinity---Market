@@ -13,7 +13,7 @@ export type TProductItem = {
 
 export type OrderItem = {
   _id: string
-  product: TProductItem
+  product: TProductItem | null
   name: string
   price: number
   quantity: number

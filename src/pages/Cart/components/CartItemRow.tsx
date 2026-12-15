@@ -1,112 +1,151 @@
-import toast from 'react-hot-toast'
-import { useEffect, useState } from 'react'
-import { HugeiconsIcon } from '@hugeicons/react'
-import { Delete02Icon } from '@hugeicons/core-free-icons'
+import { useCardOrigin, useSharedCard } from '@/storefront/cardTransition'
+import { cardDimensions, isCard, productUrl } from '@/storefront/catalog'
+import { useState } from 'react'
+import Link from '@/components/TransitionLink'
+import { Minus, Plus, Trash2 } from 'lucide-react'
 
-import { useCartActions } from '@/stores/cartStore'
-import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { removeItemFromCart, updateItemInCart } from '@/api/carts'
+import { currencyOf, useProducts } from '@/storefront/products'
+import { useLanguage } from '@/storefront/preferences'
+import { TProductItem } from '@/types'
 
-function CartItemRow({
-  item,
-}: {
+interface CartItemRowProps {
   item: {
-    product: {
-      category: string
-      createdAt: string
-      description: string
-      imageCover: string
-      images: string[]
-      isFeatured: boolean
-      name: string
-      price: number
-      tags: string[]
-      __v: number
-      _id: string
-    }
+    product: TProductItem
     quantity: number
-    updatedAt?: string
   }
-}) {
-  const [qty, setQty] = useState(item.quantity)
-  const { updateProductQuantity, removeProduct } = useCartActions()
+  onSetQuantity: (product: TProductItem, quantity: number) => Promise<void>
+}
 
-  const debouncedQty = useDebouncedValue(qty)
+function CartItemRow({ item, onSetQuantity }: CartItemRowProps) {
+  const { t } = useLanguage()
+  const [isUpdating, setIsUpdating] = useState(false)
+  const { product, quantity } = item
+  const { money } = useProducts()
+  const formatAmount = (price: number) => money(price, currencyOf(product))
+  const origin = useCardOrigin('bag', product._id)
+  const shared = useSharedCard('bag') === product._id
 
-  useEffect(() => {
-    const update = async () => {
-      try {
-        await updateItemInCart(item.product._id, debouncedQty)
-        updateProductQuantity(item.product._id, debouncedQty)
-      } catch {
-        setQty(item.quantity)
-        toast.error('Failed to update. Please try again later.')
-      }
+  const detailUrl = productUrl(product)
+  const lineTotal = product.price * quantity
+
+  const applyQuantity = async (nextQuantity: number) => {
+    if (isUpdating) return
+    setIsUpdating(true)
+    try {
+      await onSetQuantity(product, nextQuantity)
+    } finally {
+      setIsUpdating(false)
     }
-
-    update()
-  }, [debouncedQty])
-
-  const decrease = async () => {
-    setQty(prev => (prev > 1 ? prev - 1 : prev))
-  }
-
-  const increase = async () => {
-    setQty(prev => prev + 1)
-  }
-
-  const handleDelete = async () => {
-    await removeItemFromCart(item.product._id)
-    removeProduct(item.product._id)
   }
 
   return (
-    <div className='grid grid-cols-4 px-12 py-6 place-items-center border-b border-gray-300'>
-      <div className='overflow-hidden flex items-center justify-center'>
+    <article
+      className={`inf-bag-row ${isUpdating ? 'inf-bag-row-pending' : ''}`}
+    >
+      <Link
+        to={detailUrl}
+        state={{ id: product._id, ...origin }}
+        className='inf-bag-thumb-link'
+        aria-label={t(`View ${product.name}`, `查看 ${product.name}`)}
+      >
         <img
-          src={item.product.imageCover}
-          alt=''
-          className='max-w-3/4 aspect-square object-cover'
+          {...(isCard(product._id)
+            ? cardDimensions
+            : { loading: 'lazy' as const })}
+          src={product.imageCover}
+          alt={product.name}
+          className='inf-bag-thumb-img'
+          data-shared-card={shared || undefined}
         />
-      </div>
+      </Link>
 
-      <div className='w-full text-3xl font-medium text-left'>
-        {item.product.name}
-      </div>
+      <div className='inf-bag-row-body'>
+        <div className='inf-bag-row-top'>
+          <div className='min-w-0'>
+            {product.category && (
+              <div className='inf-bag-item-category'>{product.category}</div>
+            )}
+            <Link
+              to={detailUrl}
+              state={{ id: product._id, ...origin }}
+              className='inf-bag-item-title'
+            >
+              {product.name}
+            </Link>
+            {product.description && (
+              <p className='inf-bag-item-desc'>{product.description}</p>
+            )}
+          </div>
 
-      <div className='flex items-center justify-center font-medium p-4'>
-        <div className='flex items-center border border-gray-200 rounded-xl px-1 py-1'>
-          <button
-            onClick={decrease}
-            className='w-8 h-8 flex items-center justify-center text-gray-800 focus:outline-none'
+          <div className='shrink-0 text-right'>
+            <div className='inf-bag-line-price'>{formatAmount(lineTotal)}</div>
+            {quantity > 1 && (
+              <div className='inf-bag-unit-price'>
+                {t(
+                  `${formatAmount(product.price)} each`,
+                  `单价 ${formatAmount(product.price)}`
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className='inf-bag-row-controls'>
+          <div
+            className='inf-bag-stepper'
+            role='group'
+            aria-label={t(
+              `Quantity for ${product.name}`,
+              `${product.name} 的数量`
+            )}
           >
-            <span className='text-xl'>-</span>
-          </button>
+            <button
+              type='button'
+              className='inf-bag-stepper-btn'
+              onClick={() => applyQuantity(quantity - 1)}
+              disabled={isUpdating || quantity <= 1}
+              aria-label={t(
+                `Decrease quantity of ${product.name}`,
+                `减少 ${product.name} 数量`
+              )}
+            >
+              <Minus size={14} strokeWidth={1.75} />
+            </button>
 
-          <div className='w-8 text-center text-gray-800 mx-2'>{qty}</div>
+            <span className='inf-bag-stepper-qty' aria-live='polite'>
+              {quantity}
+            </span>
+
+            <button
+              type='button'
+              className='inf-bag-stepper-btn'
+              onClick={() => applyQuantity(quantity + 1)}
+              disabled={isUpdating}
+              aria-label={t(
+                `Increase quantity of ${product.name}`,
+                `增加 ${product.name} 数量`
+              )}
+            >
+              <Plus size={14} strokeWidth={1.75} />
+            </button>
+          </div>
 
           <button
-            onClick={increase}
-            className='w-8 h-8 flex items-center justify-center text-gray-800 focus:outline-none'
+            type='button'
+            className='inf-bag-remove-btn'
+            onClick={() => applyQuantity(0)}
+            disabled={isUpdating}
+            aria-label={t(
+              `Remove ${product.name} from bag`,
+              `从购物袋移除 ${product.name}`
+            )}
           >
-            <span className='text-xl'>+</span>
+            <Trash2 size={14} strokeWidth={1.75} />
+            <span>{t('Remove', '移除')}</span>
           </button>
         </div>
       </div>
-
-      <div className='flex-1 flex items-center gap-12'>
-        <div
-          role='button'
-          className='p-2 rounded-xl bg-black cursor-pointer'
-          onClick={handleDelete}
-        >
-          <HugeiconsIcon icon={Delete02Icon} size={20} color='#fff' />
-        </div>
-        <span className='w-[7ch]'>
-          ${(qty * item.product.price).toFixed(2)}
-        </span>
-      </div>
-    </div>
+    </article>
   )
 }
 

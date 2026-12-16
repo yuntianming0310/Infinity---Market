@@ -372,3 +372,151 @@ test('account navigation closes the backdrop before the route transition', async
     page.getByRole('heading', { name: 'No orders yet' })
   ).toBeVisible()
 })
+
+test('only changed diamonds animate and rapid selections keep the last denomination', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/product?id=preview-credits')
+  const select = (value: number) =>
+    page
+      .getByRole('button', { name: new RegExp('^' + value + ' Credits') })
+      .click()
+  const face = page.locator('.display-case img')
+  await select(500)
+  await expect(page.locator('.diamonds .ignite')).toHaveCount(3)
+  await select(100)
+  await expect(page.locator('.diamonds .dim')).toHaveCount(2)
+  await select(40)
+  await select(500)
+  await select(220)
+  await expect(face).toHaveAttribute('src', '/cards/credits-220.webp')
+  await expect(page.locator('.credit-summary [aria-hidden]')).toHaveText(
+    '220 Credits'
+  )
+  await expect(page.locator('.credit-summary .price')).toHaveText('CN¥50')
+  await expect(page).toHaveURL(/pack=220$/)
+  await page.locator('.purchase .button').click()
+  await expect(page.locator('.tools .count')).toHaveText('1')
+  await page.reload()
+  await expect(face).toHaveAttribute('src', '/cards/credits-220.webp')
+  await expect(page.locator('.diamonds')).toHaveCount(0)
+  await page.goto('/cart')
+  await expect(page.locator('.inf-bag-row')).toContainText('220 Credits')
+  await expect(page.locator('.inf-bag-summary-total-value')).toHaveText('CN¥50')
+})
+
+test('history follows the selected credit page without carrying over the added state', async ({
+  page,
+}) => {
+  // Expand the Vite test catalogue without changing the sellable demo packs.
+  await page.route('**/src/storefront/catalog.ts*', async route => {
+    const response = await route.fetch()
+    const body = await response.text()
+    await route.fulfill({
+      response,
+      body:
+        body +
+        `
+creditPacks.splice(2, 0, ...[110, 120, 130, 140].map(credits => ({
+        ...creditPacks[1], credits, _id: 'test-' + credits, name: credits + ' Credits'
+      })))`,
+    })
+  })
+  await page.goto('/product?id=preview-credits&pack=500')
+  const pages = page.locator('.credit-pages span')
+  const add = page.locator('.purchase .button')
+  await expect(pages).toHaveText('2 / 2')
+  await page.getByRole('button', { name: 'Previous amounts' }).click()
+  await expect(pages).toHaveText('1 / 2')
+  await expect(page.locator('.credit-summary .price')).toHaveText('CN¥100')
+  await page.getByRole('button', { name: 'Next amounts' }).click()
+  await add.click()
+  await expect(add).toHaveText('Added to bag')
+
+  // Same product, new history entry. The component stays mounted on POP.
+  await page.evaluate(() => {
+    history.pushState(
+      { idx: history.state.idx + 1, key: 'other-pack' },
+      '',
+      '?id=preview-credits&pack=40'
+    )
+  })
+  await page.goBack()
+  await page.goForward()
+  await expect(pages).toHaveText('1 / 2')
+  await expect(
+    page.locator('.denominations [aria-pressed=true]')
+  ).toContainText('40 Credits')
+  await expect(page.locator('.credit-summary [aria-hidden]')).toHaveText(
+    '40 Credits'
+  )
+  await expect(add).toHaveText('Add to bag')
+})
+
+test('wheel easing keeps distance and drops pending travel on reversal', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.clock.install({ time: new Date(2026, 0, 1) })
+  await page.goto('/')
+  await expect(page.locator('.showcase')).toBeVisible()
+  await page.clock.pauseAt(new Date(2026, 0, 1, 0, 1))
+  const wheel = (deltaY: number) =>
+    page.evaluate(deltaY => {
+      document.body.dispatchEvent(
+        new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true })
+      )
+    }, deltaY)
+  const y = () => page.evaluate(() => scrollY)
+  await wheel(120)
+  await wheel(120)
+  await page.clock.runFor(320)
+  expect(await y()).toBeGreaterThan(200)
+  expect(await y()).toBeLessThan(228)
+  await page.clock.runFor(270)
+  expect(await y()).toBe(240)
+
+  await wheel(240)
+  await page.clock.runFor(96)
+  const turn = await y()
+  await wheel(-60)
+  await page.clock.runFor(32)
+  expect(await y()).toBeLessThan(turn)
+  await page.clock.runFor(560)
+  expect(await y()).toBe(turn - 60)
+
+  await wheel(120)
+  await page.clock.runFor(80)
+  await page.evaluate(() => scrollTo(0, 45))
+  await page.clock.runFor(600)
+  expect(await y()).toBe(45)
+})
+
+test('wheel handling respects motion preferences, zoom and dialogs', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('.showcase')).toBeVisible()
+  const native = (options: Pick<WheelEventInit, 'ctrlKey' | 'deltaX'> = {}) =>
+    page.evaluate(
+      options =>
+        document.body.dispatchEvent(
+          new WheelEvent('wheel', {
+            deltaY: 120,
+            bubbles: true,
+            cancelable: true,
+            ...options,
+          })
+        ),
+      options
+    )
+  expect(await native()).toBe(true)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect.poll(() => native()).toBe(false)
+  expect(await native({ ctrlKey: true })).toBe(true)
+  expect(await native({ deltaX: 150 })).toBe(true)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await native()).toBe(true)
+})

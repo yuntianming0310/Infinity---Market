@@ -1,3 +1,4 @@
+import { useWheelScroll } from '@/storefront/useWheelScroll'
 import { useLanguage } from '@/storefront/preferences'
 import { useState } from 'react'
 import { Outlet, useLocation, ScrollRestoration } from 'react-router-dom'
@@ -9,6 +10,7 @@ import Nav from '@/components/Nav'
 import AccountDialog from '@/components/Account'
 
 export default function App() {
+  useWheelScroll()
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()

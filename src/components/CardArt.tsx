@@ -1,6 +1,6 @@
 import { useLanguage } from '@/storefront/preferences'
 import { cardDimensions } from '@/storefront/catalog'
-import { useState, type PointerEvent } from 'react'
+import { useState, type PointerEvent, type ReactNode } from 'react'
 import type { TProductItem } from '@/types'
 
 function tilt(event: PointerEvent<HTMLDivElement>) {
@@ -23,9 +23,11 @@ function tilt(event: PointerEvent<HTMLDivElement>) {
 export default function CardArt({
   card,
   shared,
+  children,
 }: {
   card: TProductItem
   shared: boolean
+  children?: ReactNode
 }) {
   // Keep the mount animation disabled after the router clears its transition.
   const [floatIn] = useState(!shared)
@@ -47,6 +49,7 @@ export default function CardArt({
           draggable={false}
           alt={card.name + t(' metallic gift card', ' 金属礼品卡')}
         />
+        {children}
         <div
           className='glint'
           style={{ maskImage: 'url(' + card.imageCover + ')' }}

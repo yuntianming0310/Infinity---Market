@@ -25,6 +25,7 @@ import {
   isCard,
 } from '@/storefront/catalog'
 import { useBag } from '@/storefront/bag'
+import { CreditArt, CreditOptions } from './Credits'
 import './product.css'
 
 export default function ProductView() {
@@ -42,9 +43,9 @@ function Product({ id }: { id: string }) {
   const { state } = useLocation()
   const pack =
     id === creditsCard._id
-      ? (creditPacks.find(p => String(p.credits) === params.get('pack')) ??
+      ? creditPacks.find(p => String(p.credits) === params.get('pack')) ??
         creditPacks.find(p => p._id === (params.get('id') || state?.id)) ??
-        creditPacks[0])
+        creditPacks[0]
       : undefined
   const { t } = useLanguage()
   const [product, setProduct] = useState(() => cards.find(p => p._id === id))
@@ -57,17 +58,10 @@ function Product({ id }: { id: string }) {
   const [pending, setPending] = useState(false)
   const { localize, money } = useProducts()
   const bag = useBag()
-  const [addedBy, setAddedBy] = useState<typeof bag.owner | undefined>()
-
-  useEffect(() => {
-    if (id !== creditsCard._id) return
-    // Warm the other engravings only after entering this product.
-    for (const option of creditPacks) {
-      const image = new Image()
-      image.fetchPriority = 'low'
-      image.src = option.imageCover
-    }
-  }, [id])
+  const [lastAdded, setLastAdded] = useState<{
+    owner: typeof bag.owner
+    sku: string
+  }>()
 
   useEffect(() => {
     if (!id || isCard(id) || previewOnly) return
@@ -110,14 +104,15 @@ function Product({ id }: { id: string }) {
   const selected = pack ?? product
   const display = localize(product)
   const sample = isCard(product._id)
-  const added = addedBy !== undefined && (sample || addedBy === bag.owner)
+  const added =
+    lastAdded?.sku === selected._id && (sample || lastAdded.owner === bag.owner)
   const waiting = !sample && bag.loading
   const retryBag = !sample && bag.failed
   const related = cards.filter(p => p._id !== id)
 
   function selectPack(option: (typeof creditPacks)[number]) {
     if (option === pack) return
-    setAddedBy(undefined)
+    setLastAdded(undefined)
     const next = new URLSearchParams(params)
     next.set('id', creditsCard._id)
     next.set('pack', String(option.credits))
@@ -152,8 +147,10 @@ function Product({ id }: { id: string }) {
       </Link>
       <section className='detail'>
         <div className='display-case'>
-          {sample ? (
-            <CardArt card={pack ?? display} shared={shared === product._id} />
+          {pack ? (
+            <CreditArt pack={pack} shared={shared === product._id} />
+          ) : sample ? (
+            <CardArt card={display} shared={shared === product._id} />
           ) : (
             <img src={product.imageCover} alt={display.name} />
           )}
@@ -161,37 +158,19 @@ function Product({ id }: { id: string }) {
         <div className='detail-copy'>
           <p className='eyebrow'>{display.category}</p>
           <h1>{display.name}</h1>
-          <p className='price' aria-live='polite'>
-            {money(selected.price, currencyOf(selected))}
-          </p>
           {pack ? (
-            <div
-              className='denominations'
-              role='group'
-              aria-label={t('Credit amount', '选择额度')}
-            >
-              {creditPacks.map(option => {
-                const bonus = Math.round(
-                  100 * (option.credits / (option.price * 4) - 1)
-                )
-                return (
-                  <button
-                    key={option._id}
-                    aria-pressed={pack === option}
-                    disabled={pending}
-                    onClick={() => selectPack(option)}
-                  >
-                    <span>
-                      {option.name}
-                      {bonus > 0 && <small>+{bonus}%</small>}
-                    </span>
-                    <span>{money(option.price, currencyOf(option))}</span>
-                  </button>
-                )
-              })}
-            </div>
+            <CreditOptions
+              pack={pack}
+              pending={pending}
+              onSelect={selectPack}
+            />
           ) : (
-            <p className='description'>{display.description}</p>
+            <>
+              <p className='price'>
+                {money(selected.price, currencyOf(selected))}
+              </p>
+              <p className='description'>{display.description}</p>
+            </>
           )}
           <div className='purchase'>
             <div
@@ -203,7 +182,7 @@ function Product({ id }: { id: string }) {
                 disabled={count === 1 || pending}
                 aria-label={t('Decrease quantity', '减少数量')}
                 onClick={() => {
-                  setAddedBy(undefined)
+                  setLastAdded(undefined)
                   setCount(count - 1)
                 }}
               >
@@ -214,7 +193,7 @@ function Product({ id }: { id: string }) {
                 disabled={pending}
                 aria-label={t('Increase quantity', '增加数量')}
                 onClick={() => {
-                  setAddedBy(undefined)
+                  setLastAdded(undefined)
                   setCount(count + 1)
                 }}
               >
@@ -228,8 +207,10 @@ function Product({ id }: { id: string }) {
                 if (retryBag) return bag.retry()
                 setPending(true)
                 try {
-                  setAddedBy(
-                    (await bag.add(selected, count)) ? bag.owner : undefined
+                  setLastAdded(
+                    (await bag.add(selected, count))
+                      ? { owner: bag.owner, sku: selected._id }
+                      : undefined
                   )
                 } finally {
                   setPending(false)

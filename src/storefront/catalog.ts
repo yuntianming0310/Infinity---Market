@@ -15,13 +15,14 @@ const pass: TProductItem = {
 
 // One storefront entry, one separately priced bag item per denomination.
 export const creditPacks = [
-  { credits: 40, price: 10 },
-  { credits: 100, price: 25 },
-  { credits: 220, price: 50 },
-  { credits: 500, price: 100 },
-].map(({ credits, price }) => ({
+  { credits: 40, price: 10, diamonds: 1 },
+  { credits: 100, price: 25, diamonds: 2 },
+  { credits: 220, price: 50, diamonds: 3 },
+  { credits: 500, price: 100, diamonds: 4 },
+].map(({ credits, price, diamonds }) => ({
   ...base,
   credits,
+  diamonds,
   price,
   _id: 'preview-credits-' + credits,
   name: credits + ' Credits',

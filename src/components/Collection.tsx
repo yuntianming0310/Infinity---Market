@@ -2,11 +2,15 @@ import { useCardOrigin, useSharedCard } from '@/storefront/cardTransition'
 import { ArrowUpRight } from 'lucide-react'
 import Link from '@/components/TransitionLink'
 import { useProducts } from '@/storefront/products'
-import { cardDimensions, productUrl, isCard } from '@/storefront/catalog'
-import type { TProductItem } from '@/types'
+import {
+  canonicalGroupId,
+  cardDimensions,
+  productUrl,
+} from '@/storefront/catalog'
+import type { StorefrontItem } from '@/types'
 
 type CollectionProps = {
-  products: TProductItem[]
+  products: StorefrontItem[]
   otherCategory?: string
 }
 
@@ -16,21 +20,21 @@ export default function Collection({
 }: CollectionProps) {
   const origin = useCardOrigin('tile')
   const shared = useSharedCard('tile')
-  const { localize, cardPrice } = useProducts()
+  const { displayName, cardPrice } = useProducts()
   const wide = otherCategory && window.matchMedia('(min-width: 901px)').matches
   return (
     <div className='collection'>
       {products.map((product, index) => {
-        const metal = isCard(product._id)
+        const metal = product.isMetalCard
         // Move retained cards across the top row, never across offscreen rows.
-        const id = otherCategory && CSS.escape(product._id)
+        const id = otherCategory && CSS.escape(product.id)
         const move =
           wide &&
           index < 3 &&
           (otherCategory === 'All' || product.category === otherCategory)
         return (
           <Link
-            key={product._id}
+            key={product.id}
             state={metal ? origin : undefined}
             to={productUrl(product)}
             className='tile'
@@ -46,7 +50,9 @@ export default function Collection({
                     ? { viewTransitionName: 'store-art-' + index }
                     : undefined
                 }
-                data-shared-card={shared === product._id || undefined}
+                data-shared-card={
+                  shared === canonicalGroupId(product.id) || undefined
+                }
                 alt=''
                 src={product.imageCover}
               />
@@ -60,7 +66,7 @@ export default function Collection({
               }
             >
               <div>
-                <h3>{localize(product).name}</h3>
+                <h3>{displayName(product)}</h3>
                 <p>{cardPrice(product)}</p>
               </div>
               <ArrowUpRight size={21} />

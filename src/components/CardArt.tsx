@@ -1,7 +1,11 @@
 import { useLanguage } from '@/storefront/preferences'
 import { cardDimensions } from '@/storefront/catalog'
 import { useState, type PointerEvent, type ReactNode } from 'react'
-import type { TProductItem } from '@/types'
+
+type CardVisual = {
+  name: string
+  imageCover: string
+}
 
 function tilt(event: PointerEvent<HTMLDivElement>) {
   if (
@@ -23,14 +27,16 @@ function tilt(event: PointerEvent<HTMLDivElement>) {
 export default function CardArt({
   card,
   shared,
+  animateOnMount = true,
   children,
 }: {
-  card: TProductItem
+  card: CardVisual
   shared: boolean
+  animateOnMount?: boolean
   children?: ReactNode
 }) {
   // Keep the mount animation disabled after the router clears its transition.
-  const [floatIn] = useState(!shared)
+  const [floatIn] = useState(animateOnMount && !shared)
   const { t } = useLanguage()
   return (
     <div
@@ -44,6 +50,7 @@ export default function CardArt({
         data-float-in={floatIn || undefined}
       >
         <img
+          decoding='sync'
           src={card.imageCover}
           {...cardDimensions}
           draggable={false}

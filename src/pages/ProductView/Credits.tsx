@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { decodeCard } from '@/storefront/cardImages'
 import CardArt from '@/components/CardArt'
-import { cardDimensions, creditPacks } from '@/storefront/catalog'
+import { cardDimensions, creditsBonusPercent } from '@/storefront/catalog'
 import { useLanguage } from '@/storefront/preferences'
-import { currencyOf, useProducts } from '@/storefront/products'
+import { useProducts } from '@/storefront/products'
+import type { StorefrontSku } from '@/types'
 import './credits.css'
-
-type Pack = (typeof creditPacks)[number]
 
 // Centres in the original Blender render. Only cover the engravings that change.
 const centres = [
@@ -16,18 +16,24 @@ const centres = [
   [1390, 217],
 ]
 
-function Diamonds({ from, to }: { from: Pack; to: Pack }) {
-  const up = to.diamonds > from.diamonds
+function Diamonds({ from, to }: { from: StorefrontSku; to: StorefrontSku }) {
+  const fromDiamonds = from.diamonds ?? 0
+  const toDiamonds = to.diamonds ?? 0
+  const up = toDiamonds > fromDiamonds
   const { width, height } = cardDimensions
   const w = 42
   const h = 56
   return (
     <div aria-hidden='true' className='diamonds'>
+      <span
+        className='engraved-value'
+        style={{ backgroundImage: 'url(' + from.imageCover + ')' }}
+      />
       {centres.map(([x, y], i) => {
-        const wasLit = i < from.diamonds
-        const lit = i < to.diamonds
+        const wasLit = i < fromDiamonds
+        const lit = i < toDiamonds
         if (wasLit === lit) return null
-        const step = up ? i - from.diamonds : from.diamonds - 1 - i
+        const step = up ? i - fromDiamonds : fromDiamonds - 1 - i
         return (
           <span
             key={i}
@@ -51,18 +57,26 @@ function Diamonds({ from, to }: { from: Pack; to: Pack }) {
   )
 }
 
-export function CreditArt({ pack, shared }: { pack: Pack; shared: boolean }) {
-  const [face, setFace] = useState<{ current: Pack; previous?: Pack }>({
+export function CreditArt({
+  pack,
+  shared,
+}: {
+  pack: StorefrontSku
+  shared: boolean
+}) {
+  const { displayName } = useProducts()
+  const [face, setFace] = useState<{
+    current: StorefrontSku
+    previous?: StorefrontSku
+  }>({
     current: pack,
   })
 
   useEffect(() => {
-    if (pack === face.current) return
+    if (pack.id === face.current.id) return
     // Keep the old face visible on slow connections. Discard superseded loads.
     let cancelled = false
-    const image = new Image()
-    image.src = pack.imageCover
-    image.decode().then(
+    decodeCard(pack.imageCover).then(
       () => {
         if (!cancelled) setFace({ current: pack, previous: face.current })
       },
@@ -76,10 +90,16 @@ export function CreditArt({ pack, shared }: { pack: Pack; shared: boolean }) {
   }, [pack, face])
 
   return (
-    <CardArt card={face.current} shared={shared}>
+    <CardArt
+      card={{
+        name: displayName(face.current),
+        imageCover: face.current.imageCover,
+      }}
+      shared={shared}
+    >
       {face.previous && face.previous.diamonds !== face.current.diamonds && (
         <Diamonds
-          key={face.current._id}
+          key={face.current.id}
           from={face.previous}
           to={face.current}
         />
@@ -92,20 +112,24 @@ function Amount({ value }: { value: number }) {
   const amount = useRef<HTMLSpanElement>(null)
   const [initial] = useState(value)
   useEffect(() => {
-    const node = amount.current!
+    const span = amount.current!
+    const node = span.firstChild instanceof Text ? span.firstChild : span
     const from = Number(node.textContent)
     if (from === value) return
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      !Number.isFinite(from) ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
       node.textContent = String(value)
       return
     }
-    const start = performance.now()
+    let start: number | undefined
     let frame: number
     function tick(now: number) {
-      const progress = Math.max(0, 1 - Math.max(0, now - start) / 440)
-      node.textContent = String(
-        Math.round(value + (from - value) * progress ** 3)
-      )
+      start ??= now
+      const progress = Math.max(0, 1 - (now - start) / 440)
+      const next = String(Math.round(value + (from - value) * progress ** 2))
+      if (node.textContent !== next) node.textContent = next
       if (progress > 0) frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
@@ -113,7 +137,10 @@ function Amount({ value }: { value: number }) {
   }, [value])
   return (
     <span aria-hidden='true'>
-      <span ref={amount}>{initial}</span> Credits
+      <span className='credit-value' translate='no' ref={amount}>
+        {initial}
+      </span>{' '}
+      Credits
     </span>
   )
 }
@@ -121,62 +148,82 @@ function Amount({ value }: { value: number }) {
 const pageSize = 6
 
 export function CreditOptions({
+  options,
   pack,
   pending,
   onSelect,
 }: {
-  pack: Pack
+  options: StorefrontSku[]
+  pack: StorefrontSku
   pending: boolean
-  onSelect: (option: Pack) => void
+  onSelect: (option: StorefrontSku) => void
 }) {
   const { t } = useLanguage()
-  const { money } = useProducts()
-  const selectedPage = Math.floor(creditPacks.indexOf(pack) / pageSize)
+  const { displayName, moneyMinor } = useProducts()
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex(option => option.id === pack.id)
+  )
+  const selectedPage = Math.floor(selectedIndex / pageSize)
   const [page, setPage] = useState(selectedPage)
   // History can change the selected pack without remounting this product.
   useEffect(() => {
     setPage(selectedPage)
-  }, [pack, selectedPage])
-  const pages = Math.ceil(creditPacks.length / pageSize)
+  }, [pack.id, selectedPage])
+  const pages = Math.ceil(options.length / pageSize)
   const start = page * pageSize
   useEffect(() => {
     // Bound speculative downloads even when the catalogue grows.
-    for (const option of creditPacks.slice(start, start + 4)) {
-      const image = new Image()
-      image.fetchPriority = 'low'
-      image.src = option.imageCover
+    for (const option of options.slice(start, start + 4)) {
+      void decodeCard(option.imageCover, 'low').catch(() => {})
     }
-  }, [start])
+  }, [options, start])
+
   return (
     <div className='credit-options'>
       <div className='credit-summary' aria-live='polite' aria-atomic='true'>
-        <Amount value={pack.credits} />
-        <span className='sr-only'>{pack.name}</span>
-        <span className='price'>{money(pack.price, currencyOf(pack))}</span>
+        {pack.credits !== undefined ? (
+          <>
+            <Amount value={pack.credits} />
+            <span className='sr-only'>{displayName(pack)}</span>
+          </>
+        ) : (
+          <span>{displayName(pack)}</span>
+        )}
+        <span className='price'>
+          {moneyMinor(pack.amountMinor, pack.currency)}
+        </span>
       </div>
       <div
         className='denominations'
         role='group'
         aria-label={t('Credit amount', '选择额度')}
       >
-        {creditPacks.slice(start, start + pageSize).map(option => {
-          const bonus = Math.round(
-            100 * (option.credits / (option.price * 4) - 1)
-          )
+        {options.slice(start, start + pageSize).map(option => {
+          const bonus =
+            option.credits !== undefined
+              ? creditsBonusPercent(option.credits, option.amountMinor)
+              : 0
+          const selected = pack.id === option.id
           return (
             <button
               type='button'
-              key={option._id}
-              aria-pressed={pack === option}
+              key={option.id}
+              aria-pressed={selected}
               disabled={pending}
               onClick={() => onSelect(option)}
             >
-              <span>{option.name}</span>
+              <span>{displayName(option)}</span>
               <span className='option-price'>
-                {money(option.price, currencyOf(option))}
+                {moneyMinor(option.amountMinor, option.currency)}
                 {bonus > 0 && <small>+{bonus}%</small>}
               </span>
-              {pack === option && <Check size={15} aria-hidden='true' />}
+              {option.source === 'v2' && !option.available && (
+                <span className='option-stock'>
+                  {t('Out of stock', '暂时缺货')}
+                </span>
+              )}
+              {selected && <Check size={15} aria-hidden='true' />}
             </button>
           )
         })}

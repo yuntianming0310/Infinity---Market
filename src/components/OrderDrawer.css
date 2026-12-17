@@ -1,0 +1,34 @@
+.ord-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition-property: none;
+}
+.ord-drawer[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+.ord-drawer-clip {
+  min-height: 0;
+  overflow: clip;
+  opacity: 0;
+}
+.ord-drawer[data-open='true'] > .ord-drawer-clip {
+  opacity: 1;
+}
+.ord-drawer-body {
+  box-sizing: border-box;
+  display: flow-root;
+}
+.ord-drawer-body:empty {
+  height: var(--open-height, 0px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ord-drawer {
+    transition: grid-template-rows 340ms var(--ease);
+  }
+  .ord-drawer-clip {
+    transition: opacity 220ms ease-out;
+  }
+  .ord-drawer[data-open='true'] > .ord-drawer-clip {
+    transition: opacity 240ms ease-out 45ms;
+  }
+}

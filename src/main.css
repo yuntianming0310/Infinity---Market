@@ -289,7 +289,8 @@ main {
   top: 6px;
   right: 6px;
 }
-.mobile-menu {
+.mobile-menu,
+.menu-backdrop {
   display: none;
 }
 .footer-row {
@@ -301,6 +302,24 @@ main {
 }
 .footer-row span {
   margin-right: auto;
+}
+.route-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--ink);
+  z-index: 6;
+  pointer-events: none;
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .route-progress {
+    animation: route-progress 1.6s ease-out 90ms both;
+  }
+}
+@keyframes route-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(0.9); }
 }
 .loading {
   display: grid;
@@ -624,6 +643,10 @@ body:has(dialog[open]) {
     top: 100%;
     background: var(--paper);
     width: 100%;
+    max-height: calc(100svh - 64px);
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 12px 5% 28px;
     border-bottom: 1px solid var(--line);
     box-shadow: 0 20px 25px #0001;
@@ -649,6 +672,43 @@ body:has(dialog[open]) {
   }
   .header-row nav a.active:after {
     display: none;
+  }
+  .menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    background: #1114;
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
+    touch-action: none;
+    transition:
+      opacity 150ms ease-in,
+      visibility 0s linear 150ms;
+  }
+  [data-theme='dark'] .menu-backdrop {
+    background: #0009;
+  }
+  .menu-backdrop.is-open {
+    visibility: visible;
+    pointer-events: auto;
+    opacity: 1;
+    transition: opacity 180ms ease-out;
+  }
+  body:has(.menu-backdrop.is-open) {
+    overflow: hidden;
+  }
+  @media (max-height: 480px) {
+    .header-row nav {
+      padding: 8px 5% 16px;
+      font-size: 18px;
+    }
+    .header-row nav a {
+      padding-block: 8px;
+    }
   }
   .collection {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -696,7 +756,7 @@ body:has(dialog[open]) {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
     animation-iteration-count: 1 !important;
@@ -716,21 +776,54 @@ body:has(dialog[open]) {
   color: var(--gray);
 }
 .connect a {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 24px;
   align-items: center;
-  justify-content: space-between;
+  gap: 18px;
   border-bottom: 1px solid var(--line);
-  font-size: 24px;
+  font-size: 22px;
+  font-weight: 500;
   padding: 24px 0;
-  transition: color 0.2s;
+  transition: color 200ms;
 }
-.connect a:hover {
+.connect small {
   color: var(--gray);
+  font-size: 15px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  transition: color 200ms;
+}
+.connect a svg {
+  transition: transform 220ms var(--ease);
+}
+.connect a:is(:hover, :focus-visible) small {
+  color: var(--ink);
+}
+.connect a:is(:hover, :focus-visible) svg {
+  transform: translateY(-2px);
+}
+.connect a[target]:is(:hover, :focus-visible) svg {
+  transform: translate(2px, -2px);
 }
 @media (max-width: 760px) {
   .connect {
     grid-template-columns: 1fr;
     gap: 48px;
+  }
+}
+@media (max-width: 480px), (min-width: 761px) and (max-width: 900px) {
+  .connect a {
+    grid-template-columns: minmax(0, 1fr) 24px;
+    gap: 3px 12px;
+    font-size: 20px;
+    padding: 16px 0;
+  }
+  .connect a small {
+    grid-column: 1;
+    font-size: 14px;
+  }
+  .connect a svg {
+    grid-area: 1 / 2 / 3;
   }
 }
 .price {
@@ -862,8 +955,19 @@ body:has(dialog[open]) {
   ::view-transition-new(infinity-card) {
     height: 100%;
     object-fit: contain;
-    animation-duration: 480ms;
-    animation-timing-function: ease-in-out;
+    mix-blend-mode: normal;
+  }
+  /* Fade the old shadow only once the new face is fully opaque. */
+  ::view-transition-old(infinity-card) {
+    animation: enter 140ms ease-in 340ms reverse both;
+  }
+  ::view-transition-new(infinity-card) {
+    animation: enter 220ms ease-out 120ms both;
+  }
+  ::view-transition-old(infinity-card):only-child,
+  ::view-transition-new(infinity-card):only-child {
+    animation-delay: 0s;
+    animation-duration: 200ms;
   }
   ::view-transition-old(root) {
     animation: page-out 0.21s ease-in both;

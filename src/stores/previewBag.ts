@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { bagProducts } from '@/storefront/catalog'
+import { previewBagProducts } from '@/storefront/catalog'
 
 type Counts = Record<string, number>
 const key = 'infinity.preview.bag'
@@ -9,9 +9,15 @@ function readCounts(): Counts {
   const counts: Counts = {}
   try {
     const saved = JSON.parse(localStorage.getItem(key) || 'null')?.state?.counts
-    for (const { _id } of bagProducts) {
-      const n = saved?.[_id]
-      if (Number.isSafeInteger(n) && n > 0) counts[_id] = n
+    // SKU keys are non-numeric. Preserve their insertion order across reads.
+    for (const id of Object.keys(saved ?? {})) {
+      const n = saved[id]
+      if (
+        Number.isSafeInteger(n) &&
+        n > 0 &&
+        previewBagProducts.some(sku => sku.id === id)
+      )
+        counts[id] = n
     }
   } catch {
     // A blocked or malformed store should never prevent the app from loading.

@@ -1,5 +1,5 @@
 import { useLanguage } from '@/storefront/preferences'
-import { apiMessage, previewOnly } from '@/api'
+import { apiErrorCode, errorPair, previewOnly } from '@/api'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import Link from '@/components/TransitionLink'
 import { ArrowRight, X } from 'lucide-react'
@@ -45,7 +45,7 @@ export default function AccountDialog({ onClose }: { onClose: () => void }) {
 
 function Account({ close }: { close: () => Promise<void> }) {
   const { t } = useLanguage()
-  const { user, setUser, isLoading } = useAuth()
+  const { user, establishSession, clearSession, isLoading } = useAuth()
   const [register, setRegister] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<[string, string] | null>(null)
@@ -60,48 +60,60 @@ function Account({ close }: { close: () => Promise<void> }) {
       password: value('password'),
       confirmPassword: value('confirm'),
     }
-    if (register && data.password !== data.confirmPassword)
-      return setError(['Your passwords don’t match.', '两次输入的密码不一致。'])
+    if (register) {
+      if (!data.name)
+        return setError(['Please enter your name.', '请输入姓名。'])
+      if (data.password.length < 12 || data.password.length > 128)
+        return setError([
+          'Password must be 12 to 128 characters.',
+          '密码长度需为 12 至 128 位。',
+        ])
+      if (data.password !== data.confirmPassword)
+        return setError([
+          'Your passwords don’t match.',
+          '两次输入的密码不一致。',
+        ])
+    }
+    const wasSignedIn = Boolean(user)
     setError(null)
     setPending(true)
     try {
-      if (user) {
-        const response = await logout()
-        if (response?.status !== 'success')
-          throw new Error('Invalid logout response')
+      if (wasSignedIn) {
+        await logout()
+        // Immediately wipe session & revealed codes before the dialog exit transition runs.
+        clearSession()
         await close()
-        setUser(null)
       } else {
-        const res = await (register
-          ? signup(data)
+        const session = await (register
+          ? signup({
+              name: data.name,
+              email: data.email,
+              password: data.password,
+            })
           : login({ email: data.email, password: data.password }))
-        const account = res?.data?.user
-        if (
-          !account?._id ||
-          typeof account.email !== 'string' ||
-          typeof account.name !== 'string'
-        )
-          throw new Error('Invalid account response')
         await close()
-        setUser(account)
+        establishSession(session)
       }
     } catch (err) {
-      const message = apiMessage(err)
-      if (!message) {
-        setError([
-          'Account services are unavailable. Please try again later.',
-          '账户服务暂时不可用，请稍后再试。',
-        ])
-      } else {
-        setError([
-          message,
-          user
-            ? '退出失败，请重试。'
-            : register
-              ? '注册失败，请检查账户信息。'
-              : '登录失败，请检查邮箱和密码。',
-        ])
+      if (wasSignedIn && apiErrorCode(err) === 'UNAUTHORIZED') {
+        clearSession()
+        await close()
+        return
       }
+      setError(
+        errorPair(
+          err,
+          wasSignedIn
+            ? [
+                'Couldn’t sign out. Please try again.',
+                '退出失败，请稍后重试。',
+              ]
+            : [
+                'Account services are unavailable. Please try again later.',
+                '账户服务暂时不可用，请稍后再试。',
+              ]
+        )
+      )
     } finally {
       setPending(false)
     }
@@ -166,7 +178,8 @@ function Account({ close }: { close: () => Promise<void> }) {
               name='password'
               type='password'
               autoComplete={register ? 'new-password' : 'current-password'}
-              minLength={register ? 8 : undefined}
+              minLength={register ? 12 : undefined}
+              maxLength={128}
             />
           </label>
           {register && (
@@ -177,6 +190,8 @@ function Account({ close }: { close: () => Promise<void> }) {
                 name='confirm'
                 type='password'
                 autoComplete='new-password'
+                minLength={12}
+                maxLength={128}
               />
             </label>
           )}

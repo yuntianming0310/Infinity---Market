@@ -1,38 +1,42 @@
 import { useCardOrigin, useSharedCard } from '@/storefront/cardTransition'
-import { cardDimensions, isCard, productUrl } from '@/storefront/catalog'
+import { cardDimensions, productUrl } from '@/storefront/catalog'
 import { useState } from 'react'
 import Link from '@/components/TransitionLink'
 import { Minus, Plus, Trash2 } from 'lucide-react'
 
-import { currencyOf, useProducts } from '@/storefront/products'
+import { multiplyMinor, useProducts } from '@/storefront/products'
 import { useLanguage } from '@/storefront/preferences'
-import { TProductItem } from '@/types'
+import type { StorefrontSku } from '@/types'
 
 interface CartItemRowProps {
   item: {
-    product: TProductItem
+    sku: StorefrontSku
     quantity: number
   }
-  onSetQuantity: (product: TProductItem, quantity: number) => Promise<void>
+  onSetQuantity: (sku: StorefrontSku, quantity: number) => Promise<void>
 }
 
 function CartItemRow({ item, onSetQuantity }: CartItemRowProps) {
   const { t } = useLanguage()
   const [isUpdating, setIsUpdating] = useState(false)
-  const { product, quantity } = item
-  const { money } = useProducts()
-  const formatAmount = (price: number) => money(price, currencyOf(product))
-  const origin = useCardOrigin('bag', product._id)
-  const shared = useSharedCard('bag') === product._id
+  const { sku, quantity } = item
+  const { displayName, displayDescription, categoryLabel, moneyMinor } =
+    useProducts()
+  const origin = useCardOrigin('bag', sku.id)
+  const shared = useSharedCard('bag') === sku.id
 
-  const detailUrl = productUrl(product)
-  const lineTotal = product.price * quantity
+  const name = displayName(sku)
+  const description = displayDescription(sku)
+  const detailUrl = productUrl(sku)
+  const hasPrice = BigInt(sku.amountMinor) > 0n
+  const lineTotal = multiplyMinor(sku.amountMinor, quantity)
+  const maxQuantity = sku.source === 'v2' ? 10 : 99
 
   const applyQuantity = async (nextQuantity: number) => {
     if (isUpdating) return
     setIsUpdating(true)
     try {
-      await onSetQuantity(product, nextQuantity)
+      await onSetQuantity(sku, nextQuantity)
     } finally {
       setIsUpdating(false)
     }
@@ -44,16 +48,16 @@ function CartItemRow({ item, onSetQuantity }: CartItemRowProps) {
     >
       <Link
         to={detailUrl}
-        state={{ id: product._id, ...origin }}
+        state={{ id: sku.id, ...origin }}
         className='inf-bag-thumb-link'
-        aria-label={t(`View ${product.name}`, `查看 ${product.name}`)}
+        aria-label={t(`View ${name}`, `查看 ${name}`)}
       >
         <img
-          {...(isCard(product._id)
+          {...(sku.isMetalCard
             ? cardDimensions
             : { loading: 'lazy' as const })}
-          src={product.imageCover}
-          alt={product.name}
+          src={sku.imageCover}
+          alt={name}
           className='inf-bag-thumb-img'
           data-shared-card={shared || undefined}
         />
@@ -62,28 +66,39 @@ function CartItemRow({ item, onSetQuantity }: CartItemRowProps) {
       <div className='inf-bag-row-body'>
         <div className='inf-bag-row-top'>
           <div className='min-w-0'>
-            {product.category && (
-              <div className='inf-bag-item-category'>{product.category}</div>
+            {sku.category && (
+              <div className='inf-bag-item-category'>
+                {categoryLabel(sku.category)}
+                {sku.source === 'preview' &&
+                  ` · ${t('Preview', '预览')}`}
+              </div>
             )}
             <Link
               to={detailUrl}
-              state={{ id: product._id, ...origin }}
+              state={{ id: sku.id, ...origin }}
               className='inf-bag-item-title'
             >
-              {product.name}
+              {name}
             </Link>
-            {product.description && (
-              <p className='inf-bag-item-desc'>{product.description}</p>
+            {description && (
+              <p className='inf-bag-item-desc'>{description}</p>
+            )}
+            {sku.source === 'v2' && !sku.available && (
+              <p className='inf-bag-item-availability' role='status'>
+                {t('Currently out of stock', '当前暂时缺货')}
+              </p>
             )}
           </div>
 
           <div className='shrink-0 text-right'>
-            <div className='inf-bag-line-price'>{formatAmount(lineTotal)}</div>
-            {quantity > 1 && (
+            <div className='inf-bag-line-price'>
+              {hasPrice ? moneyMinor(lineTotal, sku.currency) : '—'}
+            </div>
+            {hasPrice && quantity > 1 && (
               <div className='inf-bag-unit-price'>
                 {t(
-                  `${formatAmount(product.price)} each`,
-                  `单价 ${formatAmount(product.price)}`
+                  `${moneyMinor(sku.amountMinor, sku.currency)} each`,
+                  `单价 ${moneyMinor(sku.amountMinor, sku.currency)}`
                 )}
               </div>
             )}
@@ -94,10 +109,7 @@ function CartItemRow({ item, onSetQuantity }: CartItemRowProps) {
           <div
             className='inf-bag-stepper'
             role='group'
-            aria-label={t(
-              `Quantity for ${product.name}`,
-              `${product.name} 的数量`
-            )}
+            aria-label={t(`Quantity for ${name}`, `${name} 的数量`)}
           >
             <button
               type='button'
@@ -105,8 +117,8 @@ function CartItemRow({ item, onSetQuantity }: CartItemRowProps) {
               onClick={() => applyQuantity(quantity - 1)}
               disabled={isUpdating || quantity <= 1}
               aria-label={t(
-                `Decrease quantity of ${product.name}`,
-                `减少 ${product.name} 数量`
+                `Decrease quantity of ${name}`,
+                `减少 ${name} 数量`
               )}
             >
               <Minus size={14} strokeWidth={1.75} />
@@ -120,10 +132,10 @@ function CartItemRow({ item, onSetQuantity }: CartItemRowProps) {
               type='button'
               className='inf-bag-stepper-btn'
               onClick={() => applyQuantity(quantity + 1)}
-              disabled={isUpdating}
+              disabled={isUpdating || quantity >= maxQuantity}
               aria-label={t(
-                `Increase quantity of ${product.name}`,
-                `增加 ${product.name} 数量`
+                `Increase quantity of ${name}`,
+                `增加 ${name} 数量`
               )}
             >
               <Plus size={14} strokeWidth={1.75} />
@@ -136,8 +148,8 @@ function CartItemRow({ item, onSetQuantity }: CartItemRowProps) {
             onClick={() => applyQuantity(0)}
             disabled={isUpdating}
             aria-label={t(
-              `Remove ${product.name} from bag`,
-              `从购物袋移除 ${product.name}`
+              `Remove ${name} from bag`,
+              `从购物袋移除 ${name}`
             )}
           >
             <Trash2 size={14} strokeWidth={1.75} />

@@ -1,4 +1,5 @@
-import { forwardRef, type MouseEvent } from 'react'
+import { warmRoute } from '@/storefront/routeModules'
+import { forwardRef, type MouseEvent, type SyntheticEvent } from 'react'
 import {
   createPath,
   Link as RouterLink,
@@ -7,6 +8,10 @@ import {
   type LinkProps,
   type NavLinkProps,
 } from 'react-router-dom'
+
+function warm(event: SyntheticEvent<HTMLAnchorElement>) {
+  warmRoute(event.currentTarget)
+}
 
 function useTransitionClick(onClick: LinkProps['onClick']) {
   const { location: pending } = useNavigation()
@@ -42,6 +47,9 @@ const TransitionLink = forwardRef<HTMLAnchorElement, LinkProps>(
   ({ onClick, ...props }, ref) => (
     <RouterLink
       viewTransition
+      onPointerEnter={warm}
+      onFocus={warm}
+      onPointerDown={warm}
       {...props}
       ref={ref}
       onClick={useTransitionClick(onClick)}
@@ -53,6 +61,9 @@ export const NavLink = forwardRef<HTMLAnchorElement, NavLinkProps>(
   ({ onClick, ...props }, ref) => (
     <RouterNavLink
       viewTransition
+      onPointerEnter={warm}
+      onFocus={warm}
+      onPointerDown={warm}
       {...props}
       ref={ref}
       onClick={useTransitionClick(onClick)}

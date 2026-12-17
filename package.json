@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
+    "demo:payment": "node scripts/payment-demo.mjs",
     "showcase": "vite --mode showcase --host localhost",
     "build": "tsc -b && vite build",
     "lint": "eslint .",

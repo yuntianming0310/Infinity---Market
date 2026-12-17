@@ -1,21 +1,11 @@
 import { useLanguage } from '@/storefront/preferences'
 import { useEffect, useState, useRef } from 'react'
-import {
-  useSearchParams,
-  useLocation,
-  useNavigationType,
-} from 'react-router-dom'
+import { useSearchParams, useLocation } from 'react-router-dom'
 import { useOtherMarketCategory } from '@/storefront/cardTransition'
 import { Search } from 'lucide-react'
-import { getAllProducts } from '@/api/products'
-import { previewOnly } from '@/api'
-import { chineseProduct, useProducts } from '@/storefront/products'
-import { cards } from '@/storefront/catalog'
-import type { TProductItem } from '@/types'
+import { translateCategory, useProducts } from '@/storefront/products'
+import { useCatalogStore } from '@/stores/catalogStore'
 import Collection from '@/components/Collection'
-
-// Provide the original list height before ScrollRestoration runs on Back.
-let lastCatalog: TProductItem[] = []
 
 export default function Market() {
   const { t } = useLanguage()
@@ -25,50 +15,38 @@ export default function Market() {
   const input = useRef<HTMLInputElement>(null)
   const [composition, setComposition] = useState<string | null>(null)
   const otherCategory = useOtherMarketCategory()
-  const navigation = useNavigationType()
-  const [remote, setRemote] = useState(() =>
-    navigation === 'POP' ? lastCatalog : []
-  )
-  const [failed, setFailed] = useState(false)
-  const [attempt, retry] = useState(0)
-  const [pending, setPending] = useState(!previewOnly)
+  const { items, status, load } = useCatalogStore()
+  const failed = status === 'error'
+  const pending = status === 'idle' || status === 'loading'
   const category = search.get('category') || 'All'
   const query = search.get('search') || ''
+
   useEffect(() => {
-    if (previewOnly) return
-    const controller = new AbortController()
-    const { signal } = controller
-    setFailed(false)
-    setPending(true)
-    getAllProducts(signal)
-      .then(products => {
-        if (signal.aborted) return
-        lastCatalog = products
-        setRemote(products)
-      })
-      .catch(() => {
-        if (!signal.aborted) setFailed(true)
-      })
-      .finally(() => {
-        if (!signal.aborted) setPending(false)
-      })
-    return () => controller.abort()
-  }, [attempt])
+    if (status === 'idle') void load()
+  }, [status, load])
+
   useEffect(() => {
     if (location.search === '?search=') input.current?.focus()
   }, [location])
-  const products = [...cards, ...remote]
-  const categories = ['All', ...new Set(products.map(p => p.category))]
+
+  const categories = ['All', ...new Set(items.map(p => p.category))]
   const term = query.trim().toLowerCase()
-  const filtered = products.filter(product => {
+  const filtered = items.filter(product => {
     if (category !== 'All' && product.category !== category) return false
     if (!term) return true
-    return [product, chineseProduct(product)].some(item =>
-      [item.name, item.description, item.category, ...(item.tags || [])]
-        .join(' ')
-        .toLowerCase()
-        .includes(term)
-    )
+    return [
+      product.name,
+      product.nameZh,
+      product.description,
+      product.descriptionZh,
+      product.category,
+      translateCategory(product.category),
+      ...product.tags,
+      ...product.skus.flatMap(sku => [sku.id, sku.label, sku.name, sku.nameZh]),
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(term)
   })
 
   function update(key: 'category' | 'search', value: string) {
@@ -85,6 +63,7 @@ export default function Market() {
         !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     })
   }
+
   return (
     <section
       className='wrap page'
@@ -130,8 +109,8 @@ export default function Market() {
       </div>
       {failed && (
         <p className='load-error' role='alert'>
-          {t('Couldn’t load all products.', '部分商品加载失败。')}
-          <button className='text-link' onClick={() => retry(attempt + 1)}>
+          {t('Couldn’t load products.', '商品目录加载失败。')}
+          <button className='text-link' onClick={() => void load(true)}>
             {t('Try again', '重试')}
           </button>
         </p>
@@ -141,7 +120,7 @@ export default function Market() {
       ) : failed ? null : (
         <div className='message' role='status'>
           {pending ? (
-            t('Searching…', '搜索中…')
+            t('Loading products…', '正在加载商品…')
           ) : (
             <>
               <h2>{t('No products found', '没有找到相关商品')}</h2>

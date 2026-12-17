@@ -6,7 +6,7 @@
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: center;
   gap: 7%;
-  margin: 34px 0 64px;
+  margin: 34px 0 20px;
 }
 .display-case {
   display: grid;
@@ -49,6 +49,67 @@
   gap: 16px;
   flex-wrap: wrap;
   margin-top: 12px;
+}
+.purchase-icon,
+.purchase-label {
+  display: grid;
+  place-items: center;
+}
+.purchase-icon svg,
+.purchase-label > span,
+.purchase-label::after {
+  grid-area: 1 / 1;
+}
+/* Reserve the success label's width so the action stays under the pointer. */
+.purchase-label::after {
+  content: attr(data-added-label);
+  visibility: hidden;
+}
+.purchase-icon[data-added='false'] svg:last-child,
+.purchase-icon[data-added='true'] svg:first-child {
+  transform: scale(0.65) rotate(-12deg);
+  opacity: 0;
+}
+.purchase-feedback {
+  /* Keep the centered product and button still as the note slides down. */
+  --bag-link-height: 44px;
+  display: grid;
+  justify-items: start;
+}
+.purchase-feedback[data-added='false'] .preview-note {
+  transform: translateY(calc(-1 * var(--bag-link-height)));
+}
+.purchase-bag-link {
+  height: var(--bag-link-height);
+  padding-bottom: 8px;
+  scroll-margin-bottom: 24px;
+}
+.purchase-bag-link[aria-hidden='true'] {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .purchase-icon svg {
+    transition:
+      opacity 150ms,
+      transform 220ms var(--ease);
+  }
+  .purchase-feedback .preview-note {
+    transition: transform 260ms var(--ease);
+  }
+  .purchase-bag-link {
+    transition:
+      opacity 160ms,
+      transform 220ms var(--ease),
+      visibility 0s 260ms;
+  }
+  .purchase-bag-link[aria-hidden='false'] {
+    transition:
+      opacity 190ms 35ms,
+      transform 260ms var(--ease);
+  }
 }
 .quantity {
   border: 1px solid var(--line);

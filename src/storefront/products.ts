@@ -1,28 +1,14 @@
-import type { TProductItem } from '@/types'
-import { useLanguage } from './preferences'
-import { creditsCard, isCard } from './catalog'
+import type { Currency, StorefrontItem, StorefrontSku } from '@/types'
+import { type Language, useLanguage } from './preferences'
 
 const categories: Record<string, string> = {
   All: '全部',
   Subscriptions: '订阅',
   Credits: '额度包',
-  doll: '玩偶',
-  figure: '手办',
-  flower: '鲜花',
-  sticker: '贴纸',
-  model: '模型',
-}
-const translations: Record<string, Partial<TProductItem>> = {
-  'preview-gpt': {
-    name: 'GPT 30 天订阅',
-    description: '一次订阅，享用 30 天 GPT 服务。',
-  },
-  'preview-credits': {
-    description: '从 40 到 500 Credits，按需选择额度。',
-  },
+  Digital: '数字商品',
 }
 
-function translateCategory(key: string) {
+export function translateCategory(key: string) {
   if (!key) return ''
   const id = Object.keys(categories).find(
     name => name.toLowerCase() === key.toLowerCase()
@@ -30,36 +16,43 @@ function translateCategory(key: string) {
   return id ? categories[id] : key
 }
 
-export function chineseProduct(product: TProductItem): TProductItem {
-  return {
-    ...product,
-    ...translations[product._id],
-    category: translateCategory(product.category),
-  }
+export function formatMinor(
+  amountMinor: string | bigint,
+  currency: Currency,
+  lang: Language
+): string {
+  const minor =
+    typeof amountMinor === 'bigint' ? amountMinor : BigInt(amountMinor)
+  const negative = minor < 0n
+  const abs = negative ? -minor : minor
+  const major = abs / 100n
+  const frac = abs % 100n
+  const prefix = currency === 'CNY' ? (lang === 'zh' ? '¥' : 'CN¥') : '$'
+  const body =
+    frac === 0n ? major.toString() : `${major}.${frac.toString().padStart(2, '0')}`
+  return `${negative ? '-' : ''}${prefix}${body}`
 }
 
-// Local cards use fixed yuan prices. Existing API products remain in USD.
-export type Currency = 'CNY' | 'USD'
-export function currencyOf(product: TProductItem): Currency {
-  return isCard(product._id) ? 'CNY' : 'USD'
+export function multiplyMinor(amountMinor: string, quantity: number): bigint {
+  return BigInt(amountMinor) * BigInt(quantity)
 }
 
 export function useProducts() {
   const { lang, t } = useLanguage()
-  function money(price: number, currency: Currency) {
-    const prefix = currency === 'CNY' ? t('CN¥', '¥') : '$'
-    return prefix + (Number.isInteger(price) ? price : price.toFixed(2))
-  }
+  const moneyMinor = (amountMinor: string | bigint, currency: Currency) =>
+    formatMinor(amountMinor, currency, lang)
+
   return {
-    localize: (product: TProductItem) =>
-      lang === 'zh' ? chineseProduct(product) : product,
+    displayName: (item: Pick<StorefrontItem | StorefrontSku, 'name' | 'nameZh'>) =>
+      lang === 'zh' ? item.nameZh || item.name : item.name,
+    displayDescription: (
+      item: Pick<StorefrontItem | StorefrontSku, 'description' | 'descriptionZh'>
+    ) => (lang === 'zh' ? item.descriptionZh || item.description : item.description),
     categoryLabel: (key: string) => t(key, translateCategory(key)),
-    money,
-    cardPrice: (product: TProductItem) => {
-      const amount = money(product.price, currencyOf(product))
-      return product._id === creditsCard._id
-        ? t('From ' + amount, amount + ' 起')
-        : amount
+    moneyMinor,
+    cardPrice: (item: StorefrontItem) => {
+      const amount = moneyMinor(item.amountMinor, item.currency)
+      return item.isMultiSku ? t('From ' + amount, amount + ' 起') : amount
     },
   }
 }

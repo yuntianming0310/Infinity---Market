@@ -4,7 +4,7 @@ import {
   useLocation,
   type Location,
 } from 'react-router-dom'
-import { cardId, isCard } from './catalog'
+import { canonicalGroupId, isMetalCardId } from './catalog'
 
 type Origin = 'hero' | 'tile' | 'bag'
 type Slot = Origin | 'detail'
@@ -19,7 +19,7 @@ export function useCardOrigin(slot: Origin, sku?: string) {
 function matchPair(detail: Location, other: Location, slot: Slot) {
   if (detail.pathname !== '/product') return
   const id = new URLSearchParams(detail.search).get('id')
-  if (!id || !isCard(id)) return
+  if (!id || !isMetalCardId(id)) return
   const origin = detail.state?.cardOrigin
   // The Home and Store links create fresh history entries, unlike Back.
   let source: Origin | undefined
@@ -27,7 +27,8 @@ function matchPair(detail: Location, other: Location, slot: Slot) {
   else if (other.pathname === '/market' && !other.search) source = 'tile'
   else if (other.pathname === '/') source = 'hero'
   if (slot === 'bag' && source === 'bag') return origin.sku
-  if (source && (slot === 'detail' || slot === source)) return cardId(id)
+  if (source && (slot === 'detail' || slot === source))
+    return canonicalGroupId(id)
 }
 
 // Router 6's public useViewTransitionState matches only pathnames. Isolate the

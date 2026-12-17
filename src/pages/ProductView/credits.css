@@ -19,6 +19,18 @@
   font-weight: 550;
   letter-spacing: -0.035em;
 }
+.credit-value {
+  display: inline-block;
+  vertical-align: bottom;
+  min-width: 3ch;
+  text-align: right;
+  contain: layout paint;
+}
+.option-stock {
+  color: var(--gray);
+  font-size: 12px;
+  font-weight: 500;
+}
 .denominations {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -28,6 +40,7 @@
   position: relative;
   display: grid;
   gap: 5px;
+  align-content: start;
   border-radius: 16px;
   padding: 14px 16px;
   border: 1px solid var(--line);
@@ -134,6 +147,13 @@
   .diamonds span {
     position: absolute;
     animation: reveal-diamond 330ms ease-out both;
+  }
+  /* Crossfade only the engraved amount in the original 1680 × 1344 render. */
+  .diamonds .engraved-value {
+    inset: 60% 8% 30% 79%;
+    background-size: calc(100% / 0.13) 1000%;
+    background-position: calc(79% / 0.87) calc(60% / 0.9);
+    animation-duration: 180ms;
   }
   .diamonds .dim {
     animation-duration: 150ms;

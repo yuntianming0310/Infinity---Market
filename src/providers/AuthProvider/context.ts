@@ -1,16 +1,18 @@
-import {
-  createContext,
-  useContext,
-  type Dispatch,
-  type SetStateAction,
-} from 'react'
+import { createContext, useContext } from 'react'
+import type { AuthSession, User } from '@/types'
 
-export type User = { name: string; email: string; _id: string }
+export type { User }
 
 export const AuthContext = createContext<{
   user: User | null
-  setUser: Dispatch<SetStateAction<User | null>>
+  establishSession: (session: AuthSession) => void
+  clearSession: () => void
   isLoading: boolean
-}>({ user: null, setUser: () => {}, isLoading: true })
+}>({
+  user: null,
+  establishSession: () => {},
+  clearSession: () => {},
+  isLoading: true,
+})
 
 export const useAuth = () => useContext(AuthContext)

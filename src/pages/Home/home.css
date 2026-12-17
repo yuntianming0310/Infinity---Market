@@ -41,10 +41,25 @@
   gap: 26px;
 }
 .hero-art {
-  display: block;
+  display: grid;
   width: 98%;
   justify-self: center;
   transform: translateX(-1.7%);
+}
+.hero-slide {
+  grid-area: 1 / 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease-in 100ms;
+}
+.hero-slide[data-active='true'] {
+  z-index: 1;
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 200ms ease-out;
+}
+.hero-slide:has([data-shared-card]) {
+  transition: none;
 }
 .carousel-controls,
 .pagination,

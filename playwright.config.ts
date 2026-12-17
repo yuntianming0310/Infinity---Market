@@ -13,6 +13,6 @@ export default defineConfig({
   webServer: {
     command: 'vite --mode test --host 127.0.0.1 --port 4179 --strictPort',
     url: baseURL,
-    env: { VITE_BASE_URL: '/api/v1' },
+    env: { VITE_BASE_URL: '/api/v2' },
   },
 })

@@ -25,7 +25,7 @@ import {
   stopPollingOnError,
 } from '@/api/orders'
 import { useLanguage } from '@/storefront/preferences'
-import { skuArt, skuDetailUrl } from '@/storefront/catalog'
+import { FALLBACK_ART, skuArt, skuDetailUrl } from '@/storefront/catalog'
 import { multiplyMinor, useProducts } from '@/storefront/products'
 import { useCatalogStore } from '@/stores/catalogStore'
 import type { DeliveredCode, Order, PaymentChannel } from '@/types'
@@ -36,6 +36,7 @@ import {
   formatOrderStatus,
   formatPaymentStatus,
 } from '@/pages/Order/utils'
+import InlineError from '@/components/InlineError'
 import OrderDrawer from '@/components/OrderDrawer'
 import { orderStage } from '../utils/history'
 import { encodeQrMatrix } from '@/pages/Order/utils/qrcode'
@@ -45,7 +46,12 @@ interface OrderItemRowProps {
   checkoutEnabled: boolean
   paymentChannels?: PaymentChannel[]
   defaultExpanded?: boolean
-  onPaymentPending: (id: string, state: 'starting' | 'unconfirmed') => void
+  onCancelOrder: (id: string) => Promise<void>
+  onPaymentAttempt: (
+    id: string,
+    state?: 'starting' | 'unconfirmed' | 'ready',
+    channel?: PaymentChannel | null
+  ) => void
   onRefreshOrder: (
     orderId: string,
     signal?: AbortSignal
@@ -102,7 +108,8 @@ function OrderItemRow({
   checkoutEnabled,
   paymentChannels = [],
   defaultExpanded = false,
-  onPaymentPending,
+  onCancelOrder,
+  onPaymentAttempt,
   onRefreshOrder,
 }: OrderItemRowProps) {
   const { lang, t } = useLanguage()
@@ -114,6 +121,10 @@ function OrderItemRow({
   )
 
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
+  const [cancelStep, setCancelStep] = useState<'idle' | 'confirm' | 'sending'>(
+    'idle'
+  )
+  const cancelling = cancelStep === 'sending'
   const [paying, setPaying] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [verifyFirst, setVerifyFirst] = useState(false)
@@ -130,6 +141,9 @@ function OrderItemRow({
   const [codes, setCodes] = useState<DeliveredCode[] | null>(null)
   const [codesLoading, setCodesLoading] = useState(false)
   const [codesError, setCodesError] = useState<[string, string] | null>(null)
+  const keepButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const receiptButton = useRef<HTMLButtonElement>(null)
   const payButton = useRef<HTMLButtonElement>(null)
   const qrPanel = useRef<HTMLElement>(null)
   const codesAbortRef = useRef<AbortController | null>(null)
@@ -225,6 +239,63 @@ function OrderItemRow({
     order.needsReview,
     clearQrPayment,
   ])
+
+  const canCancel =
+    order.canCancel === true &&
+    order.status === 'open' &&
+    order.paymentStatus === 'unpaid' &&
+    !order.needsReview &&
+    attempt === 'none' &&
+    !order.paymentChannel &&
+    !qrPayment &&
+    !verifyFirst
+  useEffect(() => {
+    if (!canCancel && !cancelling) setCancelStep('idle')
+  }, [canCancel, cancelling])
+
+  const confirming = cancelling || (canCancel && cancelStep === 'confirm')
+  const wasConfirming = useRef(false)
+  useEffect(() => {
+    if (isExpanded && confirming && !cancelling)
+      keepButton.current?.focus({ preventScroll: true })
+    else if (
+      isExpanded &&
+      wasConfirming.current &&
+      !confirming &&
+      document.activeElement === document.body
+    )
+      (cancelButton.current ?? receiptButton.current)?.focus({
+        preventScroll: true,
+      })
+    wasConfirming.current = confirming
+  }, [isExpanded, confirming, cancelling])
+
+  async function confirmCancellation() {
+    if (!canCancel || paying || refreshing || cancelStep !== 'confirm') return
+    setCancelStep('sending')
+    setActionError(null)
+    try {
+      await onCancelOrder(order.id)
+    } catch (error) {
+      setActionError(
+        errorPair(error, [
+          'Could not confirm cancellation. Check order status.',
+          '取消结果未确认，请刷新订单。',
+        ])
+      )
+      // The request may have succeeded despite a lost response. Re-read before paying.
+      setVerifyFirst(true)
+      if (stopPollingOnError(error)) return
+      try {
+        const fresh = await onRefreshOrder(order.id)
+        if (fresh) setVerifyFirst(false)
+      } catch {
+        // Keep only manual status checks available.
+      }
+    } finally {
+      setCancelStep('idle')
+    }
+  }
 
   const showQr = Boolean(qrPayment && canPay && isExpanded)
 
@@ -464,6 +535,7 @@ function OrderItemRow({
 
   function toggleExpanded() {
     if (isExpanded) {
+      if (!cancelling) setCancelStep('idle')
       clearPlaintextCodes()
       clearQrPayment()
     }
@@ -474,7 +546,8 @@ function OrderItemRow({
   const activeChannel = lockedChannel ?? selectedChannel
 
   async function handleStartPayment() {
-    if (!canPay || paying || qrPayment || verifyFirst) return
+    if (!canPay || paying || qrPayment || verifyFirst || cancelStep !== 'idle')
+      return
     if (requiresChannel && !activeChannel) {
       setActionError([
         'Please select a payment method first.',
@@ -486,6 +559,9 @@ function OrderItemRow({
     const controller = new AbortController()
     payAbortRef.current = controller
     const reqId = ++payReqRef.current
+    // A payment may reach the gateway even if its response is lost or
+    // the row is collapsed. Only a fresh server read may re-enable cancel.
+    if (order.canCancel) onPaymentAttempt(order.id)
     setPaying(true)
     setActionError(null)
     try {
@@ -495,6 +571,8 @@ function OrderItemRow({
         controller.signal
       )
       if (reqId !== payReqRef.current || controller.signal.aborted) return
+      if (attempt !== undefined)
+        onPaymentAttempt(order.id, 'ready', response.channel ?? activeChannel)
       if (response.action === 'qr') {
         setQrPayment({
           ...prepareQr(response.qrCode),
@@ -512,7 +590,7 @@ function OrderItemRow({
         (code === 'PAYMENT_PENDING' || code === 'PAYMENT_STARTING') &&
         attempt !== undefined
       ) {
-        onPaymentPending(
+        onPaymentAttempt(
           order.id,
           code === 'PAYMENT_STARTING' ? 'starting' : 'unconfirmed'
         )
@@ -629,19 +707,27 @@ function OrderItemRow({
     }
   }
 
-  const stage = orderStage(order)
+  const itemArt = (skuId: string) => {
+    for (const item of catalogItems) {
+      const match = item.skus.find(sku => sku.id === skuId)
+      if (match) return match.imageCover
+      if (item.id === skuId) return item.imageCover
+    }
+    return skuArt(skuId) ?? FALLBACK_ART
+  }
+
+  const stage = orderStage(order, now)
   const [StatusIcon, statusText] = (
     {
       review: [CircleAlert, t('Needs review', '需人工核查')],
       closed: [CircleMinus, t('Closed', '已关闭')],
       issued: [CircleCheck, t('Codes issued', '已发码')],
       pending: [CircleDashed, t('Issuing codes', '待发码')],
+      verifying: [CircleDashed, t('Verifying', '待核实')],
       unpaid: [
         Clock3,
-        tooLateToPay || checkingAttempt
-          ? attempt === 'starting' && !tooLateToPay
-            ? t('Preparing', '支付准备中')
-            : t('Verifying', '待核实')
+        attempt === 'starting'
+          ? t('Preparing', '支付准备中')
           : t('Unpaid', '待付款'),
       ],
     } as const
@@ -651,6 +737,7 @@ function OrderItemRow({
     <article className='inf-ord-card' data-open={isExpanded}>
       <button
         type='button'
+        ref={receiptButton}
         className='inf-ord-card-trigger'
         onClick={toggleExpanded}
         aria-expanded={isExpanded}
@@ -658,7 +745,7 @@ function OrderItemRow({
       >
         <span className='inf-ord-thumbs' aria-hidden='true'>
           {visibleItems.map(item => {
-            const art = skuArt(item.sku)
+            const art = itemArt(item.sku)
             return (
               <span key={item.id} className='inf-ord-thumb-mini'>
                 {art ? <img src={art} alt='' /> : <CreditCard size={32} />}
@@ -682,7 +769,10 @@ function OrderItemRow({
             </span>
           </span>
         </span>
-        <span className={`inf-ord-status inf-ord-status-${stage}`}>
+        <span
+          key={statusText}
+          className={`inf-ord-status inf-ord-status-${stage}`}
+        >
           <StatusIcon aria-hidden='true' size={16} strokeWidth={1.8} />
           {statusText}
         </span>
@@ -709,7 +799,7 @@ function OrderItemRow({
               <p className='inf-ord-review-alert' role='alert'>
                 {t(
                   'An unexpected payment was recorded on this order and is under manual review. Please do not pay again.',
-                  '该订单存在异常实收记录，正等待人工核查。请勿重复支付。'
+                  '收款异常，正在人工核查。请勿重复付款。'
                 )}
               </p>
             )}
@@ -717,7 +807,7 @@ function OrderItemRow({
             <div className='ord-items'>
               {items.map(item => {
                 const fullTitle = itemTitle(item)
-                const art = skuArt(item.sku)
+                const art = itemArt(item.sku)
                 const detailUrl = skuDetailUrl(item.sku, catalogItems)
                 const unitPrice = moneyMinor(item.amountMinor, order.currency)
                 const lineTotal = moneyMinor(
@@ -839,9 +929,12 @@ function OrderItemRow({
                     {t('Payment', '收款状态')}
                   </div>
                   <div className='inf-ord-receipt-value'>
-                    {checkingAttempt
+                    {stage === 'verifying' || checkingAttempt
                       ? statusText
-                      : formatPaymentStatus(order.paymentStatus, lang)}
+                      : order.status === 'closed' &&
+                          order.paymentStatus === 'unpaid'
+                        ? t('Unpaid', '未付款')
+                        : formatPaymentStatus(order.paymentStatus, lang)}
                   </div>
                 </div>
 
@@ -864,7 +957,10 @@ function OrderItemRow({
                 </div>
               </div>
 
-              <OrderDrawer kind='channels' open={canPay && requiresChannel}>
+              <OrderDrawer
+                kind='channels'
+                open={canPay && requiresChannel && cancelStep === 'idle'}
+              >
                 {paymentChannels.length === 1 &&
                 (!lockedChannel || lockedChannel === paymentChannels[0]) ? (
                   <div className='inf-ord-channels'>
@@ -927,8 +1023,45 @@ function OrderItemRow({
                 )}
               </OrderDrawer>
 
-              <OrderDrawer open={!showQr} kind='actions'>
-                {(canPay || showRefreshStatus || canRevealCodes) && (
+              <OrderDrawer open={!showQr && confirming} kind='message'>
+                <div
+                  className='ord-confirm'
+                  onKeyDown={event => {
+                    if (event.key === 'Escape' && !cancelling)
+                      setCancelStep('idle')
+                  }}
+                  role='group'
+                  aria-label={t('Cancel order', '取消订单')}
+                >
+                  <p>{t('Cancel this order?', '确定取消这笔订单？')}</p>
+                  <div className='inf-ord-actions'>
+                    <button
+                      type='button'
+                      ref={keepButton}
+                      className='button'
+                      disabled={cancelling}
+                      onClick={() => setCancelStep('idle')}
+                    >
+                      {t('Keep order', '保留订单')}
+                    </button>
+                    <button
+                      type='button'
+                      className='inf-ord-pill-btn ord-confirm-cancel'
+                      disabled={cancelling}
+                      onClick={confirmCancellation}
+                    >
+                      {cancelling
+                        ? t('Cancelling…', '正在取消…')
+                        : t('Confirm cancellation', '确认取消')}
+                    </button>
+                  </div>
+                </div>
+              </OrderDrawer>
+              <OrderDrawer open={!showQr && !confirming} kind='actions'>
+                {(canPay ||
+                  showRefreshStatus ||
+                  canRevealCodes ||
+                  canCancel) && (
                   <div className='inf-ord-actions'>
                     {canPay && !verifyFirst && (
                       <button
@@ -936,7 +1069,7 @@ function OrderItemRow({
                         className='button'
                         ref={payButton}
                         aria-controls={detailsId + '-qr'}
-                        disabled={paying}
+                        disabled={paying || cancelling}
                         onClick={() => void handleStartPayment()}
                       >
                         <CreditCard size={16} strokeWidth={1.75} />
@@ -961,7 +1094,7 @@ function OrderItemRow({
                       <button
                         type='button'
                         className='inf-ord-pill-btn'
-                        disabled={refreshing}
+                        disabled={refreshing || cancelling}
                         onClick={() => void handleRefreshStatus()}
                       >
                         <RefreshCw size={14} strokeWidth={1.75} />
@@ -973,6 +1106,21 @@ function OrderItemRow({
                               ? t('Refresh delivery', '刷新发码进度')
                               : t('Refresh status', '刷新状态')}
                         </span>
+                      </button>
+                    )}
+
+                    {canCancel && (
+                      <button
+                        type='button'
+                        ref={cancelButton}
+                        className='ord-cancel'
+                        disabled={paying || refreshing}
+                        onClick={() => {
+                          setActionError(null)
+                          setCancelStep('confirm')
+                        }}
+                      >
+                        {t('Cancel order', '取消订单')}
                       </button>
                     )}
 
@@ -1016,56 +1164,38 @@ function OrderItemRow({
                           '原支付方式暂不可用，请先刷新状态。'
                         )
                       : attempt === 'starting'
-                        ? t(
-                            'Preparing your payment. Wait for the payment option or refresh the status.',
-                            '正在准备支付，请稍候。也可以点击“刷新状态”查看进度。'
-                          )
+                        ? t('Preparing your payment…', '正在准备支付…')
                         : t(
-                            'Payment status is unconfirmed. Do not pay again. Refresh the status to check for updates.',
-                            '支付结果待核实，请勿重复付款。可点击“刷新状态”查看进度。'
+                            'Payment status is unconfirmed. Do not pay again.',
+                            '支付结果待核实，请勿重复付款。'
                           )}
                   </p>
                 </OrderDrawer>
-                {!actionError &&
-                  canPay &&
-                  !verifyFirst &&
-                  requiresChannel &&
-                  activeChannel && (
-                    <p className='inf-ord-qr-note'>
-                      {t(
-                        `After paying in ${channelLabel(activeChannel, t)}, return to this Orders page and click Refresh status to verify delivery.`,
-                        `在${channelLabel(activeChannel, t)}完成付款后，请返回本订单页并点击“刷新状态”核实到账与发码。`
-                      )}
-                    </p>
-                  )}
-
-                {order.status === 'open' &&
-                  order.paymentStatus === 'unpaid' &&
-                  !order.needsReview &&
-                  tooLateToPay && (
-                    <p className='inf-ord-qr-note' role='status'>
-                      {lockedChannel
-                        ? t(
-                            'This order is past its payment window and is awaiting payment verification (not cancelled). Please do not pay again; click Refresh status to check for updates.',
-                            '该订单已过支付时限，正等待核实支付结果（并非已取消）。请勿重复支付，可点击“刷新状态”查看最新进度。'
-                          )
-                        : t(
-                            'This order is past the window to start payment. Click Refresh status to check whether the reservation has closed.',
-                            '该订单已过可发起支付的时限，请点击“刷新状态”查看预留状态。'
-                          )}
-                    </p>
-                  )}
-                {actionError && (
-                  <p className='inf-ord-action-error' role='alert'>
-                    {t(...actionError)}
+                <OrderDrawer
+                  kind='message'
+                  open={
+                    tooLateToPay &&
+                    order.paymentStatus === 'unpaid' &&
+                    !order.needsReview
+                  }
+                >
+                  <p className='inf-ord-qr-note' role='status'>
+                    {!canCancel && stage === 'verifying'
+                      ? t(
+                          'Payment status is unconfirmed. Do not pay again.',
+                          '支付结果待核实，请勿重复付款。'
+                        )
+                      : t('The payment window has ended.', '已过付款时限。')}
                   </p>
-                )}
-
-                {codesError && (
-                  <p className='inf-ord-action-error' role='alert'>
-                    {t(...codesError)}
-                  </p>
-                )}
+                </OrderDrawer>
+                <InlineError
+                  className='inf-ord-action-error'
+                  message={actionError && t(...actionError)}
+                />
+                <InlineError
+                  className='inf-ord-action-error'
+                  message={codesError && t(...codesError)}
+                />
               </OrderDrawer>
             </div>
           </div>
@@ -1103,26 +1233,19 @@ function OrderItemRow({
                   {!actionError && (
                     <p className='inf-ord-qr-note' role='status'>
                       {qrPolling
-                        ? t(
-                            'Waiting for verified server confirmation. This panel updates automatically once payment clears.',
-                            '正在等待服务端核实入账结果，付款确认后将自动更新状态。'
-                          )
-                        : t(
-                            'After scanning, click Refresh status to check verified payment confirmation.',
-                            '完成扫码后，请点击“刷新状态”核实服务端入账结果。'
-                          )}
+                        ? t('Checking payment…', '正在核实付款…')
+                        : t('Refresh after paying.', '付款后可刷新状态。')}
                     </p>
                   )}
-                  {actionError && (
-                    <p className='inf-ord-action-error' role='alert'>
-                      {t(...actionError)}
-                    </p>
-                  )}
+                  <InlineError
+                    className='inf-ord-action-error'
+                    message={actionError && t(...actionError)}
+                  />
                   <div className='inf-ord-qr-actions'>
                     <button
                       type='button'
                       className='inf-ord-pill-btn'
-                      disabled={refreshing}
+                      disabled={refreshing || cancelling}
                       onClick={() => void handleRefreshStatus()}
                     >
                       <RefreshCw size={14} strokeWidth={1.75} />

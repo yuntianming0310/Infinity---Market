@@ -58,7 +58,7 @@ function apply({ lang, mode }: Preferences) {
       'content',
       lang === 'zh'
         ? '浏览 Infinity 订阅方案与额度包。'
-        : 'Explore Infinity subscriptions and credit packs.'
+        : 'Explore Infinity subscriptions and credit packs.',
     )
 }
 function onSystemChange() {

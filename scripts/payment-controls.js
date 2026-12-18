@@ -18,6 +18,7 @@ bar.innerHTML = `
   <option value="pending">支付待核实</option>
   <option value="invalid">二维码异常</option>
 </select>
+<form method="post" action="/__demo/limit"><button>模拟两笔待核实</button></form>
 <form method="post" action="/__demo/reset"><button>重置演示</button></form>`
 document.body.prepend(bar)
 const select = bar.querySelector('select')

@@ -2,19 +2,6 @@
   color: var(--ink);
 }
 
-.inf-bag-header .page-title {
-  margin-bottom: 0;
-}
-
-.inf-bag-eyebrow {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--gray);
-  margin-bottom: 0.5rem;
-}
-
 .inf-bag-subtitle {
   margin-top: 0.875rem;
   font-size: 1.0625rem;
@@ -23,11 +10,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.inf-bag-header {
-  display: flex;
-  flex-wrap: wrap;
+.page-heading.inf-bag-header {
   align-items: flex-end;
-  justify-content: space-between;
   gap: 1.5rem;
   padding-bottom: 2.25rem;
   margin-bottom: 0.5rem;
@@ -642,4 +626,23 @@ button .inf-bag-switch {
   .inf-bag-secondary-link {
     transition: none;
   }
+}
+
+.inf-bag-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  padding-bottom: 0.75rem;
+}
+.inf-bag-help a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.inf-bag-help a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }

@@ -3,6 +3,7 @@ import type { Order } from '@/types'
 export const orderFilters = {
   all: ['All', '全部'],
   unpaid: ['Unpaid', '待付款'],
+  verifying: ['Verifying', '待核实'],
   pending: ['Issuing', '待发码'],
   issued: ['Issued', '已发码'],
   review: ['Review', '需核查'],
@@ -12,11 +13,19 @@ export const orderFilters = {
 export type OrderFilter = keyof typeof orderFilters
 
 // An exception takes precedence even when a previous payment delivered codes.
-export function orderStage(order: Order): Exclude<OrderFilter, 'all'> {
+export function orderStage(
+  order: Order,
+  now: number
+): Exclude<OrderFilter, 'all'> {
   if (order.needsReview || order.paymentStatus === 'review') return 'review'
   if (order.status === 'closed') return 'closed'
   if (order.fulfillmentStatus === 'issued') return 'issued'
   if (order.paymentStatus === 'paid') return 'pending'
+  if (
+    order.paymentAttemptState === 'unconfirmed' ||
+    Date.parse(order.expiresAt) <= now
+  )
+    return 'verifying'
   return 'unpaid'
 }
 

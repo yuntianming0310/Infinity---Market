@@ -145,8 +145,8 @@ const errorCopy: Record<string, [string, string]> = {
     '上次核对已失效，请重新核对订单。',
   ],
   OPEN_ORDER_LIMIT: [
-    'You already have 2 unpaid orders. Complete or wait for one to close first.',
-    '你已有 2 笔待支付订单，请先完成支付或等待关闭后再下单。',
+    'You have two unsettled orders. Check your orders first. If you’ve paid, don’t pay again. Contact support if verification takes too long.',
+    '有两笔订单尚未结清，请先查看订单。若已付款请勿重复付款，长期待核实请联系客服。',
   ],
   PRICE_CHANGED: [
     'Prices have changed. Review the order again to continue.',
@@ -156,13 +156,17 @@ const errorCopy: Record<string, [string, string]> = {
     'Not enough redemption codes are available right now.',
     '当前可用兑换码库存不足，请稍后重试或调整数量。',
   ],
+  ORDER_NOT_CANCELLABLE: [
+    'This order can no longer be cancelled. Check its status.',
+    '订单已无法取消，请查看最新状态。',
+  ],
   ORDER_NOT_PAYABLE: [
     'This order can no longer be paid.',
     '该订单当前不可发起支付。',
   ],
   PAYMENT_PENDING: [
-    'Payment status is unconfirmed. Refresh the order later. If you’ve already paid, don’t pay again.',
-    '支付状态待核实，请稍后刷新订单。如已付款，请勿重复支付。',
+    'Payment status is unconfirmed. Do not pay again.',
+    '支付结果待核实，请勿重复付款。',
   ],
   PAYMENT_STARTING: [
     'Payment is being prepared. Please wait a moment and try again.',

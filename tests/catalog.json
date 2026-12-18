@@ -1,0 +1,95 @@
+{
+  "checkoutEnabled": false,
+  "products": [
+    {
+      "id": "credits",
+      "name": "AI Credits",
+      "nameZh": "AI Credits",
+      "art": "credits",
+      "template": "metal_card",
+      "category": "Credits",
+      "tags": [
+        "AI Credits",
+        "K-AI",
+        "Credits",
+        "40 Credits",
+        "100 Credits",
+        "220 Credits",
+        "500 Credits"
+      ],
+      "description": "Usage credits for K-AI, from 40 to 500 Credits.",
+      "descriptionZh": "K-AI 平台调用额度，40 至 500 Credits 按需可选。",
+      "featured": true,
+      "sortOrder": 1,
+      "skus": [
+        {
+          "id": "credits-40",
+          "productId": "credits",
+          "label": "40 Credits",
+          "amountMinor": "1000",
+          "currency": "CNY",
+          "available": true,
+          "sortOrder": 0
+        },
+        {
+          "id": "credits-100",
+          "productId": "credits",
+          "label": "100 Credits",
+          "amountMinor": "2500",
+          "currency": "CNY",
+          "available": true,
+          "sortOrder": 1
+        },
+        {
+          "id": "credits-220",
+          "productId": "credits",
+          "label": "220 Credits",
+          "amountMinor": "5000",
+          "currency": "CNY",
+          "available": true,
+          "sortOrder": 2
+        },
+        {
+          "id": "credits-500",
+          "productId": "credits",
+          "label": "500 Credits",
+          "amountMinor": "10000",
+          "currency": "CNY",
+          "available": true,
+          "sortOrder": 3
+        }
+      ]
+    },
+    {
+      "id": "gpt",
+      "name": "GPT Shared Seat",
+      "nameZh": "GPT 共享席位",
+      "art": "gpt",
+      "template": "metal_card",
+      "category": "Subscriptions",
+      "tags": [
+        "GPT",
+        "shared seat",
+        "5x Plus",
+        "30 days",
+        "拼车",
+        "共享席位"
+      ],
+      "description": "A 30-day shared GPT seat with around 5× Plus usage.",
+      "descriptionZh": "30 天拼车共享席位，约 5 倍 Plus 用量。",
+      "featured": true,
+      "sortOrder": 0,
+      "skus": [
+        {
+          "id": "gpt-30d",
+          "productId": "gpt",
+          "label": "30 days",
+          "amountMinor": "34900",
+          "currency": "CNY",
+          "available": true,
+          "sortOrder": 0
+        }
+      ]
+    }
+  ]
+}

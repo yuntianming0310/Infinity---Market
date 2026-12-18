@@ -22,6 +22,7 @@ import {
 } from '@/storefront/catalog'
 import { useCatalogStore } from '@/stores/catalogStore'
 import { useBag } from '@/storefront/bag'
+import { isCardReady } from '@/storefront/cardImages'
 import type { StorefrontSku } from '@/types'
 import { CreditArt, CreditOptions } from './Credits'
 import './product.css'
@@ -76,6 +77,7 @@ function Product({ rawId }: { rawId: string }) {
   const { t } = useLanguage()
   const { items, status, checkoutEnabled, load } = useCatalogStore()
   const [count, setCount] = useState(1)
+  const [loadedFace, setLoadedFace] = useState<string>()
   const [pending, setPending] = useState(false)
   const { displayName, displayDescription, categoryLabel, moneyMinor } =
     useProducts()
@@ -118,7 +120,10 @@ function Product({ rawId }: { rawId: string }) {
     rawId,
     params.get('pack')
   )
-  const isMultiCredits = product.isMultiSku && selected.credits !== undefined
+  const isCredits = selected.credits !== undefined
+  const isOptionsProduct =
+    product.isMultiSku || isCredits || !product.isMetalCard
+  const descriptionText = displayDescription(product)
   const isPreview = selected.source === 'preview'
   const added =
     lastAdded?.sku === selected.id &&
@@ -159,8 +164,12 @@ function Product({ rawId }: { rawId: string }) {
       </Link>
       <section className='detail'>
         <div className='display-case'>
-          {isMultiCredits ? (
-            <CreditArt pack={selected} shared={sharedMatch} />
+          {isCredits ? (
+            <CreditArt
+              pack={selected}
+              shared={sharedMatch}
+              onImageLoad={setLoadedFace}
+            />
           ) : product.isMetalCard ? (
             <CardArt
               card={{
@@ -176,22 +185,30 @@ function Product({ rawId }: { rawId: string }) {
         <div className='detail-copy'>
           <p className='eyebrow'>{categoryLabel(product.category)}</p>
           <h1>{displayName(product)}</h1>
-          {product.isMultiSku ? (
+          {isOptionsProduct ? (
             <>
               <CreditOptions
                 options={product.skus}
+                faceReady={
+                  loadedFace === selected.imageCover ||
+                  isCardReady(selected.imageCover)
+                }
                 pack={selected}
                 pending={pending}
                 onSelect={selectPack}
               />
-              <p className='description'>{displayDescription(product)}</p>
+              {descriptionText.trim() && (
+                <p className='description'>{descriptionText}</p>
+              )}
             </>
           ) : (
             <>
               <p className='price'>
                 {moneyMinor(selected.amountMinor, selected.currency)}
               </p>
-              <p className='description'>{displayDescription(product)}</p>
+              {descriptionText.trim() && (
+                <p className='description'>{descriptionText}</p>
+              )}
             </>
           )}
           {missingRequested && (
@@ -202,7 +219,7 @@ function Product({ rawId }: { rawId: string }) {
               )}
             </p>
           )}
-          {!product.isMultiSku && !isPreview && !selected.available && (
+          {!isOptionsProduct && !isPreview && !selected.available && (
             <p className='preview-note' role='status'>
               {t('Currently out of stock.', '该规格暂时缺货。')}
             </p>
@@ -270,17 +287,17 @@ function Product({ rawId }: { rawId: string }) {
             <p className='preview-note'>
               {isPreview
                 ? t(
-                    'Preview only. Checkout is unavailable.',
-                    '仅供预览，暂未开放结算。'
+                    'Note: Delivered as one external redemption code per item. Preview only — checkout is unavailable.',
+                    '注：发放形式为兑换码，每件一张，需在外部平台兑换。仅供预览，暂未开放结算。'
                   )
                 : checkoutEnabled
                   ? t(
-                      'External redemption code delivered per item.',
-                      '每件发放一张外部兑换码，需在外部平台兑换。'
+                      'Note: Delivered as one external redemption code per item.',
+                      '注：发放形式为兑换码，每件一张，需在外部平台兑换。'
                     )
                   : t(
-                      'External redemption code per item. Checkout is unavailable.',
-                      '每件发放一张外部兑换码，暂未开放结算。'
+                      'Note: Delivered as one external redemption code per item. Checkout is currently unavailable.',
+                      '注：发放形式为兑换码，每件一张，需在外部平台兑换。暂未开放结算。'
                     )}
             </p>
           </div>
@@ -291,7 +308,7 @@ function Product({ rawId }: { rawId: string }) {
           <div className='section-head'>
             <h2>{t('More to explore', '更多商品')}</h2>
           </div>
-          <Collection products={related} />
+          <Collection secondary products={related} />
         </section>
       )}
     </div>

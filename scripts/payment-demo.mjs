@@ -14,14 +14,14 @@ const iso = (ms = 0) => new Date(Date.now() + ms).toISOString()
 const products = [
   {
     id: 'gpt',
-    name: 'GPT 30-Day Pass',
-    nameZh: 'GPT 30 天订阅',
+    name: 'GPT Shared Seat',
+    nameZh: 'GPT 共享席位',
     skus: [['gpt-30d', '30 days', 34900]],
   },
   {
     id: 'credits',
-    name: 'Infinity Credits',
-    nameZh: 'Infinity Credits',
+    name: 'AI Credits',
+    nameZh: 'AI Credits',
     skus: [
       ['credits-40', '40 Credits', 1000],
       ['credits-100', '100 Credits', 2500],
@@ -95,6 +95,7 @@ function place(q) {
     currency: 'CNY',
     amountMinor: q.amountMinor,
     status: 'open',
+    canCancel: true,
     paymentStatus: 'unpaid',
     paymentAttemptState: 'none',
     fulfillmentStatus: 'not_started',
@@ -112,6 +113,7 @@ function settle(order, issued = false) {
   if (order.paymentStatus !== 'unpaid') return
   Object.assign(order, {
     status: 'confirmed',
+    canCancel: false,
     paymentAttemptState: 'none',
     paymentStatus: 'paid',
     paymentChannel: 'alipay',
@@ -156,6 +158,20 @@ async function handle(req, res, next) {
     res.end()
   }
   const [, , , resource, id, action] = path.split('/')
+  if (path === '/__demo/limit' && method === 'POST') {
+    reset()
+    for (const state of ['ready', 'unconfirmed']) {
+      const order = place(price([{ sku: 'credits-40', quantity: 1 }]))
+      order.canCancel = false
+      order.paymentAttemptState = state
+      order.paymentChannel = 'alipay'
+      if (state === 'ready') {
+        order.createdAt = iso(-960000)
+        order.expiresAt = iso(-60000)
+      }
+    }
+    return redirect('/order')
+  }
   if (path === '/__demo/reset' && method === 'POST') {
     reset()
     return redirect('/cart')
@@ -167,6 +183,7 @@ async function handle(req, res, next) {
     }
     for (const order of orders.values()) {
       if (order.paymentStatus === 'unpaid') {
+        order.canCancel = order.status === 'open'
         order.paymentAttemptState = 'none'
         order.paymentChannel = null
       }
@@ -230,22 +247,36 @@ async function handle(req, res, next) {
       Date.parse(quote.expiresAt) < Date.now()
     )
       return fail('QUOTE_UNAVAILABLE')
+    if ([...orders.values()].filter(order => order.status === 'open').length >= 2)
+      return fail('OPEN_ORDER_LIMIT')
     const order = place(quote)
     quote = null
     bag.clear()
     return send({ id: order.id }, 201)
   }
-  if (!id) return send({ orders: [...orders.values()].reverse() })
+  if (!id) {
+    // Leave time to inspect the loading state on loopback.
+    await delay(950)
+    return send({ orders: [...orders.values()].reverse() })
+  }
   const order = orders.get(id)
   if (!order) return fail('NOT_FOUND', 404)
   if (!action && Date.now() < checkFailures.get(order.id))
     return fail('UNAVAILABLE', 503)
   if (!action) return send(order)
+  if (method === 'POST' && action === 'cancel') {
+    if (order.status !== 'closed') {
+      if (!order.canCancel) return fail('ORDER_NOT_CANCELLABLE')
+      Object.assign(order, { status: 'closed', closedAt: iso(), canCancel: false })
+    }
+    return send({ order })
+  }
   if (method === 'POST' && action === 'payments') {
     await delay(360)
     if (order.status !== 'open' || Date.parse(order.expiresAt) < Date.now())
       return fail('ORDER_NOT_PAYABLE')
     if (body.channel !== 'alipay') return fail('INVALID_CHANNEL', 400)
+    order.canCancel = false
     order.paymentChannel = 'alipay'
     const current = [...attempts.values()].find(a => a.order === order)
     if (!current && scenario === 'pending') {

@@ -15,6 +15,7 @@
 | 本地支付演示 | `npm run demo:payment` | 访问 `http://127.0.0.1:5197/cart`，使用合成数据验收下单、扫码界面、核实结果和发码，无需后端或真实付款 |
 | 静态检查和构建 | `npm run lint`、`npm run build` | ESLint、TypeScript 和 Vite 构建 |
 | 浏览器回归 | `npm test` | 用 Playwright 启动本机 Chrome 和独立的 Vite 测试服务，模拟 `/api/v2` 接口，覆盖目录、认证与 CSRF、版本化购物袋、报价冲突、v2 订单和交互动效 |
+| 首屏性能对比 | `npm run perf` | 用本机 Chrome 和模拟目录测量生产包的首页及额度包详情，见 [性能与复测](docs/performance.md) |
 | 检查构建产物 | `npm run preview` | 运行上一步生成的 `dist/`，默认使用生产构建配置 |
 
 从 `/` 进入首页，`/market` 浏览商品，`/product?id=preview-credits&pack=220` 直接检查指定面额。独立的 [定价试算页](previews/pricing.html) 可在开发服务器的 `/previews/pricing.html` 打开。试算汇率和面额只影响该页，商店数据见 [catalog.ts](src/storefront/catalog.ts)。

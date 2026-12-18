@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Link from '@/components/TransitionLink'
 import { ArrowLeft, ShoppingBag } from 'lucide-react'
-import toast from 'react-hot-toast'
 
 import { apiErrorCode, errorPair } from '@/api'
 import { createOrder } from '@/api/orders'
 import { createQuote } from '@/api/quotes'
 import { multiplyMinor, useProducts } from '@/storefront/products'
 import { useBag } from '@/storefront/bag'
+import { loadOrders } from '@/storefront/routeModules'
 import { useLanguage } from '@/storefront/preferences'
 import { useCatalogStore } from '@/stores/catalogStore'
 import type { Currency, Quote } from '@/types'
@@ -64,7 +64,7 @@ function Cart() {
     load: loadCatalog,
     disableCheckoutLocally,
   } = useCatalogStore()
-  const { lang, t } = useLanguage()
+  const { t } = useLanguage()
   const { moneyMinor } = useProducts()
 
   const [quoteRecord, setQuoteRecord] = useState<{
@@ -75,11 +75,15 @@ function Cart() {
   const [quoteLoading, setQuoteLoading] = useState(false)
   const [quoteError, setQuoteError] = useState<[string, string] | null>(null)
   const [orderSubmitting, setOrderSubmitting] = useState(false)
-  const [orderError, setOrderError] = useState<[string, string] | null>(null)
+  const [orderError, setOrderError] = useState<{
+    message: [string, string]
+    limit: boolean
+  } | null>(null)
   const [quoteUsedNotice, setQuoteUsedNotice] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const quoteRequestId = useRef(0)
   const orderRequestId = useRef(0)
+  const refreshOnExit = useRef<typeof refreshAccountBag | null>(null)
   // Bind each UUID Idempotency-Key strictly to its quoteId so preview edits or failed
   // re-quotes never discard the key for an existing valid quote.
   const checkoutKeysRef = useRef<Map<string, string>>(new Map())
@@ -105,9 +109,7 @@ function Cart() {
     activeQuote && now >= Date.parse(activeQuote.expiresAt)
   )
 
-  const ownerId = owner?.id ?? null
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     setQuoteLoading(false)
     setQuoteError(null)
     setQuoteRecord(null)
@@ -116,8 +118,14 @@ function Cart() {
     setQuoteUsedNotice(false)
     checkoutKeysRef.current.clear()
     quoteRequestId.current += 1
-    orderRequestId.current += 1
-  }, [ownerId])
+    return () => {
+      orderRequestId.current += 1
+      // The outgoing route can stay visible while the order module loads.
+      // Only publish the refreshed bag after its checkout UI has left.
+      void refreshOnExit.current?.()
+      refreshOnExit.current = null
+    }
+  }, [owner])
 
   useEffect(() => {
     if (!activeQuote) return
@@ -208,12 +216,12 @@ function Cart() {
       if (code === 'BAG_CHANGED') {
         setQuoteRecord(null)
         await refreshAccountBag()
+        if (reqId !== quoteRequestId.current) return
         const conflictCopy: [string, string] = [
           'Your bag changed in another tab. We refreshed it—please review the updated prices.',
           '购物袋已在其他标签页更新，已为你刷新，请重新核对价格。',
         ]
         setQuoteError(conflictCopy)
-        toast.error(t(...conflictCopy), { id: 'bag-conflict' })
         return
       }
       if (code === 'CHECKOUT_DISABLED') {
@@ -251,16 +259,21 @@ function Cart() {
     }
 
     setOrderSubmitting(true)
+    void loadOrders().catch(() => {})
     setOrderError(null)
     setQuoteUsedNotice(false)
     try {
       const { id } = await createOrder(quoteId, idempotencyKey)
-      if (reqId !== orderRequestId.current) return
+      if (reqId !== orderRequestId.current) {
+        // The buyer already left. reload checks the original session owner.
+        void refreshAccountBag()
+        return
+      }
       checkoutKeysRef.current.delete(quoteId)
-      setQuoteRecord(null)
-      await refreshAccountBag()
-      if (reqId !== orderRequestId.current) return
-      navigate('/order?orderId=' + encodeURIComponent(id))
+      refreshOnExit.current = refreshAccountBag
+      navigate('/order?orderId=' + encodeURIComponent(id), {
+        viewTransition: true,
+      })
     } catch (error) {
       if (reqId !== orderRequestId.current) return
       const code = apiErrorCode(error)
@@ -290,24 +303,24 @@ function Cart() {
         disableCheckoutLocally()
         void loadCatalog(true)
       }
+      if (reqId !== orderRequestId.current) return
       // On network / timeout errors, keep checkoutKeysRef entry so retry reuses the same quote + key.
       const pair = errorPair(error, [
         'Couldn’t place your order. Please try again.',
         '创建订单失败，请稍后重试。',
       ])
-      setOrderError(pair)
-      toast.error(t(...pair), { id: 'order-error' })
+      setOrderError({ message: pair, limit: code === 'OPEN_ORDER_LIMIT' })
     } finally {
-      if (reqId === orderRequestId.current) setOrderSubmitting(false)
+      if (reqId === orderRequestId.current && !refreshOnExit.current)
+        setOrderSubmitting(false)
     }
   }
 
   return (
     <section className='wrap page inf-bag-page'>
-      <header className='inf-bag-header'>
+      <header className='page-heading inf-bag-header'>
         <div>
-          {lang === 'en' && <p className='inf-bag-eyebrow'>Bag</p>}
-          <h1 className='page-title'>{t('Review your bag', '购物袋')}</h1>
+          <h1 className='page-title'>{t('Your bag', '购物袋')}</h1>
           {items.length > 0 && (
             <p className='inf-bag-subtitle'>{headerSubtitle}</p>
           )}
@@ -365,7 +378,12 @@ function Cart() {
       )}
       {items.length > 0 && (
         <div className='inf-bag-layout'>
-          <div className='inf-bag-groups'>
+          <div
+            className='inf-bag-groups'
+            ref={node => {
+              if (node) node.inert = orderSubmitting
+            }}
+          >
             {accountItems.length > 0 && (
               <section
                 className='inf-bag-group'

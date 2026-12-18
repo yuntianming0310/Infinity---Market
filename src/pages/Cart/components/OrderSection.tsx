@@ -1,3 +1,4 @@
+import InlineError from '@/components/InlineError'
 import { useEffect, useRef } from 'react'
 import { ArrowRight, ClipboardCheck, LoaderCircle } from 'lucide-react'
 import OrderDrawer from '@/components/OrderDrawer'
@@ -19,7 +20,7 @@ interface OrderSectionProps {
   quoteLoading: boolean
   quoteError: [string, string] | null
   orderSubmitting: boolean
-  orderError: [string, string] | null
+  orderError: { message: [string, string]; limit: boolean } | null
   onRequestQuote: () => void
   onPlaceOrder: () => void
 }
@@ -178,67 +179,48 @@ function OrderSection({
             </OrderDrawer>
           </div>
 
-          <OrderDrawer
-            kind='message'
-            open={Boolean(
-              quoteExpired ||
-              quoteError ||
-              orderError ||
-              accountExceedsLimit ||
-              hasUnavailableSku
-            )}
-          >
-            {quoteExpired && (
-              <p className='inf-bag-quote-alert' role='status'>
-                {t(
-                  'Prices need to be checked again before checkout.',
-                  '上次核对已过期，请重新核对价格。'
-                )}
-              </p>
-            )}
-
-            {quoteError && (
-              <p className='inf-bag-quote-error' role='alert'>
-                {t(...quoteError)}
-              </p>
-            )}
-
-            {orderError && (
-              <p className='inf-bag-quote-error' role='alert'>
-                {t(...orderError)}
-              </p>
-            )}
-
-            {accountExceedsLimit && (
-              <p className='inf-bag-quote-alert' role='status'>
-                {t(
-                  'Reduce the quantity to 10 items or fewer per order.',
-                  '每笔订单最多 10 件商品，请调整数量。'
-                )}
-              </p>
-            )}
-
-            {hasUnavailableSku && (
-              <p className='inf-bag-quote-alert' role='status'>
-                {t(
-                  'One or more items are currently out of stock. Checking prices does not reserve stock.',
-                  '部分规格暂时缺货，核对价格不会预留库存。'
-                )}
-              </p>
-            )}
+          <InlineError
+            className='inf-bag-quote-error'
+            message={
+              orderError
+                ? t(...orderError.message)
+                : quoteError && t(...quoteError)
+            }
+          />
+          <OrderDrawer kind='message' open={Boolean(orderError?.limit)}>
+            <div className='inf-bag-help'>
+              <Link to='/order'>
+                {t('View orders', '查看订单')} <ArrowRight size={14} />
+              </Link>
+              <Link to='/connect'>
+                {t('Contact support', '联系客服')} <ArrowRight size={14} />
+              </Link>
+            </div>
+          </OrderDrawer>
+          <OrderDrawer kind='message' open={quoteExpired}>
+            <p className='inf-bag-quote-alert' role='status'>
+              {t('Review your order again.', '核对已过期，请重新核对。')}
+            </p>
+          </OrderDrawer>
+          <OrderDrawer kind='message' open={accountExceedsLimit}>
+            <p className='inf-bag-quote-alert' role='status'>
+              {t('Up to 10 items per order.', '每笔订单最多 10 件商品。')}
+            </p>
+          </OrderDrawer>
+          <OrderDrawer kind='message' open={hasUnavailableSku}>
+            <p className='inf-bag-quote-alert' role='status'>
+              {t('Some options are out of stock.', '部分规格暂时缺货。')}
+            </p>
           </OrderDrawer>
 
           <div className='inf-bag-notice' role='status'>
             <p className='inf-bag-notice-text'>
               {checkoutEnabled
                 ? t(
-                    'Confirming an order reserves external redemption codes for 15 minutes. No automatic renewal or refunds.',
-                    '确认下单将为整单预留外部兑换码 15 分钟。不自动续费，暂不支持退款。'
+                    'Pay within 15 minutes of placing your order.',
+                    '下单后请在 15 分钟内付款。'
                   )
-                : t(
-                    'Checkout is currently unavailable. You can check current prices without reserving stock.',
-                    '暂未开放结算。你可以核对最新价格，核对时不会预留库存。'
-                  )}
+                : t('Checkout is currently unavailable.', '暂未开放结算。')}
             </p>
           </div>
 
@@ -307,10 +289,7 @@ function OrderSection({
 
           <div className='inf-bag-notice' role='status'>
             <p className='inf-bag-notice-text'>
-              {t(
-                'Preview bag items are stored locally in your browser and are not submitted for quotes or checkout.',
-                '本地预览袋仅保存在浏览器中，不参与价格核对或结算。'
-              )}
+              {t('Preview items only.', '仅供本地预览。')}
             </p>
           </div>
 

@@ -121,6 +121,8 @@ export default function Market() {
         <div className='message' role='status'>
           {pending ? (
             t('Loading products…', '正在加载商品…')
+          ) : items.length === 0 ? (
+            <h2>{t('No products available', '暂无商品')}</h2>
           ) : (
             <>
               <h2>{t('No products found', '没有找到相关商品')}</h2>

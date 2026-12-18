@@ -24,7 +24,10 @@ type Props = {
   target: string | null
   checkoutEnabled: boolean
   paymentChannels: React.ComponentProps<typeof OrderItemRow>['paymentChannels']
-  onPaymentPending: React.ComponentProps<typeof OrderItemRow>['onPaymentPending']
+  onCancelOrder: React.ComponentProps<typeof OrderItemRow>['onCancelOrder']
+  onPaymentAttempt: React.ComponentProps<
+    typeof OrderItemRow
+  >['onPaymentAttempt']
   onRefreshOrder: React.ComponentProps<typeof OrderItemRow>['onRefreshOrder']
 }
 
@@ -90,9 +93,25 @@ export default function OrderResults({
   const list = useRef<HTMLDivElement>(null)
   const direction = useRef(0)
   const term = normalizeQuery(query)
+  // Keep filters current even when the expiring order is on a different page.
+  const [now, setNow] = useState(Date.now)
+  useLayoutEffect(() => {
+    const next = Math.min(
+      ...orders
+        .filter(order => order.status === 'open')
+        .map(order => Date.parse(order.expiresAt))
+        .filter(time => time > now)
+    )
+    if (!Number.isFinite(next)) return
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(2_147_483_647, Math.max(0, next - Date.now()) + 20)
+    )
+    return () => clearTimeout(timer)
+  }, [orders, now])
   const matches = orders.filter(
     order =>
-      (filter === 'all' || orderStage(order) === filter) &&
+      (filter === 'all' || orderStage(order, now) === filter) &&
       matchesOrder(order, term)
   )
   const id = fullOrderId(term)

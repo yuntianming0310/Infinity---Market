@@ -1,5 +1,13 @@
+import gptImage from '@/assets/cards/gpt.webp'
+import credits40Image from '@/assets/cards/credits-40.webp'
+import credits100Image from '@/assets/cards/credits-100.webp'
+import credits220Image from '@/assets/cards/credits-220.webp'
+import credits500Image from '@/assets/cards/credits-500.webp'
+import standardDarkImage from '@/assets/cards/standard-dark.webp'
+import standardLightImage from '@/assets/cards/standard-light.webp'
 import type {
   CatalogProduct,
+  CatalogSku,
   StorefrontItem,
   StorefrontSku,
 } from '@/types'
@@ -22,93 +30,132 @@ type SkuMeta = {
   isMetalCard: boolean
   credits?: number
   diamonds?: number
-  name?: string
-  nameZh?: string
 }
 
-const PRODUCT_META: Record<string, ProductMeta> = {
-  gpt: {
-    order: 0,
-    category: 'Subscriptions',
-    description:
-      'Each item delivers one 30-day GPT redemption code for external activation.',
-    descriptionZh: '每件含一张 GPT 30 天兑换码，需在外部平台兑换。',
-    imageCover: '/cards/gpt.webp',
-    isMetalCard: true,
-    isFeatured: true,
-    tags: ['GPT', 'subscription', '30 days', 'redemption code', '兑换码'],
-  },
-  credits: {
-    order: 1,
-    category: 'Credits',
-    description:
-      'Choose a credit pack, from 40 to 500 Credits. External redemption code per item.',
-    descriptionZh: '从 40 到 500 Credits，每件发放一张外部兑换码。',
-    imageCover: '/cards/credits-40.webp',
-    isMetalCard: true,
-    isFeatured: true,
-    tags: ['Credits', '40 Credits', '100 Credits', '220 Credits', '500 Credits', '兑换码'],
-  },
-}
+export const FALLBACK_ART =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1344" viewBox="0 0 1680 1344"><rect width="1680" height="1344" rx="48" fill="#e9e7e1"/><rect x="360" y="422" width="960" height="500" rx="40" fill="#dedbd2"/></svg>'
+  )
 
-const SKU_META: Record<string, SkuMeta> = {
-  'gpt-30d': {
-    imageCover: '/cards/gpt.webp',
-    isMetalCard: true,
-    name: 'GPT 30-Day Pass',
-    nameZh: 'GPT 30 天订阅',
-  },
-  'credits-40': {
-    credits: 40,
-    diamonds: 1,
-    imageCover: '/cards/credits-40.webp',
-    isMetalCard: true,
-  },
-  'credits-100': {
-    credits: 100,
-    diamonds: 2,
-    imageCover: '/cards/credits-100.webp',
-    isMetalCard: true,
-  },
-  'credits-220': {
-    credits: 220,
-    diamonds: 3,
-    imageCover: '/cards/credits-220.webp',
-    isMetalCard: true,
-  },
-  'credits-500': {
-    credits: 500,
-    diamonds: 4,
-    imageCover: '/cards/credits-500.webp',
-    isMetalCard: true,
-  },
-}
+const PRESET_ART = new Map<string, string>([
+  ['gpt', gptImage],
+  ['credits', credits40Image],
+  ['standard-dark', standardDarkImage],
+  ['standard-light', standardLightImage],
+])
 
-const PREVIEW_TO_V2_SKU: Record<string, string> = {
-  'preview-gpt': 'gpt-30d',
-  'preview-credits-40': 'credits-40',
-  'preview-credits-100': 'credits-100',
-  'preview-credits-220': 'credits-220',
-  'preview-credits-500': 'credits-500',
-}
+const PRODUCT_META = new Map<string, ProductMeta>([
+  [
+    'gpt',
+    {
+      order: 0,
+      category: 'Subscriptions',
+      description: 'A 30-day shared GPT seat with around 5× Plus usage.',
+      descriptionZh: '30 天拼车共享席位，约 5 倍 Plus 用量。',
+      imageCover: gptImage,
+      isMetalCard: true,
+      isFeatured: true,
+      tags: ['GPT', 'shared seat', '5x Plus', '30 days', '拼车', '共享席位'],
+    },
+  ],
+  [
+    'credits',
+    {
+      order: 1,
+      category: 'Credits',
+      description: 'Usage credits for K-AI, from 40 to 500 Credits.',
+      descriptionZh: 'K-AI 平台调用额度，40 至 500 Credits 按需可选。',
+      imageCover: credits40Image,
+      isMetalCard: true,
+      isFeatured: true,
+      tags: [
+        'AI Credits',
+        'K-AI',
+        'Credits',
+        '40 Credits',
+        '100 Credits',
+        '220 Credits',
+        '500 Credits',
+      ],
+    },
+  ],
+])
 
-const V2_TO_PREVIEW_SKU: Record<string, string> = Object.fromEntries(
-  Object.entries(PREVIEW_TO_V2_SKU).map(([previewId, v2Id]) => [v2Id, previewId])
+const SKU_META = new Map<string, SkuMeta>([
+  [
+    'gpt-30d',
+    {
+      imageCover: gptImage,
+      isMetalCard: true,
+    },
+  ],
+  [
+    'credits-40',
+    {
+      credits: 40,
+      diamonds: 1,
+      imageCover: credits40Image,
+      isMetalCard: true,
+    },
+  ],
+  [
+    'credits-100',
+    {
+      credits: 100,
+      diamonds: 2,
+      imageCover: credits100Image,
+      isMetalCard: true,
+    },
+  ],
+  [
+    'credits-220',
+    {
+      credits: 220,
+      diamonds: 3,
+      imageCover: credits220Image,
+      isMetalCard: true,
+    },
+  ],
+  [
+    'credits-500',
+    {
+      credits: 500,
+      diamonds: 4,
+      imageCover: credits500Image,
+      isMetalCard: true,
+    },
+  ],
+])
+
+const PREVIEW_TO_V2_SKU = new Map<string, string>([
+  ['preview-gpt', 'gpt-30d'],
+  ['preview-credits-40', 'credits-40'],
+  ['preview-credits-100', 'credits-100'],
+  ['preview-credits-220', 'credits-220'],
+  ['preview-credits-500', 'credits-500'],
+])
+
+const V2_TO_PREVIEW_SKU = new Map<string, string>(
+  Array.from(PREVIEW_TO_V2_SKU, ([previewId, v2Id]) => [v2Id, previewId])
 )
+
+const gptMeta = PRODUCT_META.get('gpt')!
+const creditsMeta = PRODUCT_META.get('credits')!
 
 const previewGptSku: StorefrontSku = {
   id: 'preview-gpt',
   productId: 'preview-gpt',
   source: 'preview',
   isMetalCard: true,
-  name: 'GPT 30-Day Pass',
-  nameZh: 'GPT 30 天订阅',
+  name: 'GPT Shared Seat',
+  nameZh: 'GPT 共享席位',
   label: '30 days',
-  category: PRODUCT_META.gpt.category,
-  description: PRODUCT_META.gpt.description,
-  descriptionZh: PRODUCT_META.gpt.descriptionZh,
-  imageCover: PRODUCT_META.gpt.imageCover,
-  tags: PRODUCT_META.gpt.tags,
+  category: gptMeta.category,
+  description: gptMeta.description,
+  descriptionZh: gptMeta.descriptionZh,
+  imageCover: gptMeta.imageCover,
+  tags: gptMeta.tags,
   amountMinor: '34900',
   currency: 'CNY',
   available: true,
@@ -127,11 +174,11 @@ export const previewCreditPacks: StorefrontSku[] = [
   name: credits + ' Credits',
   nameZh: credits + ' Credits',
   label: credits + ' Credits',
-  category: PRODUCT_META.credits.category,
-  description: PRODUCT_META.credits.description,
-  descriptionZh: PRODUCT_META.credits.descriptionZh,
-  imageCover: '/cards/credits-' + credits + '.webp',
-  tags: PRODUCT_META.credits.tags,
+  category: creditsMeta.category,
+  description: creditsMeta.description,
+  descriptionZh: creditsMeta.descriptionZh,
+  imageCover: SKU_META.get('credits-' + credits)!.imageCover,
+  tags: creditsMeta.tags,
   amountMinor,
   currency: 'CNY',
   available: true,
@@ -146,11 +193,11 @@ const previewGptCard: StorefrontItem = {
   isMultiSku: false,
   name: previewGptSku.name,
   nameZh: previewGptSku.nameZh,
-  category: PRODUCT_META.gpt.category,
-  description: PRODUCT_META.gpt.description,
-  descriptionZh: PRODUCT_META.gpt.descriptionZh,
-  imageCover: PRODUCT_META.gpt.imageCover,
-  tags: PRODUCT_META.gpt.tags,
+  category: gptMeta.category,
+  description: gptMeta.description,
+  descriptionZh: gptMeta.descriptionZh,
+  imageCover: gptMeta.imageCover,
+  tags: gptMeta.tags,
   isFeatured: true,
   amountMinor: previewGptSku.amountMinor,
   currency: 'CNY',
@@ -162,13 +209,13 @@ const previewCreditsCard: StorefrontItem = {
   source: 'preview',
   isMetalCard: true,
   isMultiSku: true,
-  name: 'Infinity Credits',
-  nameZh: 'Infinity Credits',
-  category: PRODUCT_META.credits.category,
-  description: PRODUCT_META.credits.description,
-  descriptionZh: PRODUCT_META.credits.descriptionZh,
+  name: 'AI Credits',
+  nameZh: 'AI Credits',
+  category: creditsMeta.category,
+  description: creditsMeta.description,
+  descriptionZh: creditsMeta.descriptionZh,
   imageCover: previewCreditPacks[0].imageCover,
-  tags: PRODUCT_META.credits.tags,
+  tags: creditsMeta.tags,
   isFeatured: true,
   amountMinor: previewCreditPacks[0].amountMinor,
   currency: 'CNY',
@@ -185,71 +232,124 @@ export const previewBagProducts: StorefrontSku[] = [
   ...previewCreditPacks,
 ]
 
+function sortCatalogSkus(skus: CatalogSku[]): CatalogSku[] {
+  const byPrice = [...skus].sort((a, b) => {
+    const diff = BigInt(a.amountMinor) - BigInt(b.amountMinor)
+    if (diff < 0n) return -1
+    if (diff > 0n) return 1
+    return a.id.localeCompare(b.id)
+  })
+  const fallbackRank = new Map(byPrice.map((sku, index) => [sku.id, index]))
+  return [...skus].sort((a, b) => {
+    const orderA = a.sortOrder !== undefined ? a.sortOrder : fallbackRank.get(a.id)!
+    const orderB = b.sortOrder !== undefined ? b.sortOrder : fallbackRank.get(b.id)!
+    return orderA !== orderB ? orderA - orderB : a.id.localeCompare(b.id)
+  })
+}
+
+function productSortOrder(group: CatalogProduct): number {
+  return group.sortOrder !== undefined
+    ? group.sortOrder
+    : (PRODUCT_META.get(group.id)?.order ?? 999)
+}
+
+// Preset product IDs are untrusted keys: always look up through Maps or
+// own-property checks so prototype names such as "constructor" miss safely.
+export function isMetalCardId(id: string): boolean {
+  const group = canonicalGroupId(id)
+  return Boolean(PRODUCT_META.get(group)?.isMetalCard)
+}
+
 export function mapCatalogProducts(
   products: CatalogProduct[]
 ): StorefrontItem[] {
   return [...products]
     .filter(group => group.skus.length > 0)
     .sort((a, b) => {
-      const orderA = PRODUCT_META[a.id]?.order ?? 999
-      const orderB = PRODUCT_META[b.id]?.order ?? 999
+      const orderA = productSortOrder(a)
+      const orderB = productSortOrder(b)
       return orderA !== orderB ? orderA - orderB : a.id.localeCompare(b.id)
     })
     .map(group => {
-      const meta = PRODUCT_META[group.id]
-      const sortedSkus = [...group.skus].sort((a, b) => {
-        const diff = BigInt(a.amountMinor) - BigInt(b.amountMinor)
-        if (diff < 0n) return -1
-        if (diff > 0n) return 1
-        return a.id.localeCompare(b.id)
-      })
+      const meta = PRODUCT_META.get(group.id)
+      const sortedSkus = sortCatalogSkus(group.skus)
       const isMultiSku = sortedSkus.length > 1
+      const isMetalCard =
+        group.template !== undefined
+          ? group.template === 'metal_card'
+          : (meta?.isMetalCard ??
+            sortedSkus.some(sku => SKU_META.get(sku.id)?.isMetalCard))
+      const presetCover = PRESET_ART.get(group.art)
+      const category =
+        group.category !== undefined
+          ? group.category
+          : (meta?.category ?? 'Digital')
+      const description =
+        group.description !== undefined
+          ? group.description
+          : (meta?.description ?? 'Digital product.')
+      const descriptionZh =
+        group.descriptionZh !== undefined
+          ? group.descriptionZh
+          : (meta?.descriptionZh ?? '数字商品。')
+      const tags =
+        group.tags !== undefined
+          ? group.tags
+          : (meta?.tags ?? [group.name, ...sortedSkus.map(sku => sku.label)])
       const skus: StorefrontSku[] = sortedSkus.map(sku => {
-        const skuMeta = SKU_META[sku.id]
+        const skuMeta = SKU_META.get(sku.id)
+        const useLabel =
+          isMultiSku || skuMeta?.credits !== undefined || !isMetalCard
+        const imageCover = isMetalCard
+          ? (skuMeta?.imageCover ??
+            meta?.imageCover ??
+            presetCover ??
+            FALLBACK_ART)
+          : (presetCover ?? FALLBACK_ART)
         return {
           id: sku.id,
           productId: group.id,
           source: 'v2',
-          isMetalCard: skuMeta?.isMetalCard ?? meta?.isMetalCard ?? false,
-          name: skuMeta?.name ?? (isMultiSku ? sku.label : group.name),
-          nameZh: skuMeta?.nameZh ?? (isMultiSku ? sku.label : group.nameZh),
+          isMetalCard,
+          name: useLabel ? sku.label : group.name,
+          nameZh: useLabel ? sku.label : group.nameZh,
           label: sku.label,
-          category: meta?.category ?? 'Digital',
-          description:
-            meta?.description ??
-            'External redemption code delivered per item.',
-          descriptionZh:
-            meta?.descriptionZh ?? '每件发放一张外部兑换码，需在外部平台兑换。',
-          imageCover:
-            skuMeta?.imageCover ?? meta?.imageCover ?? `/cards/${group.art}.webp`,
-          tags: meta?.tags ?? [group.name, sku.label],
+          category,
+          description,
+          descriptionZh,
+          imageCover,
+          tags,
           amountMinor: sku.amountMinor,
           currency: sku.currency,
           available: sku.available,
-          credits: skuMeta?.credits,
-          diamonds: skuMeta?.diamonds,
+          credits: isMetalCard ? skuMeta?.credits : undefined,
+          diamonds: isMetalCard ? skuMeta?.diamonds : undefined,
         }
       })
 
-      const lead = skus[0]
+      const cheapest = skus.reduce((min, sku) =>
+        BigInt(sku.amountMinor) < BigInt(min.amountMinor) ? sku : min
+      )
       return {
         id: group.id,
         source: 'v2',
-        isMetalCard: meta?.isMetalCard ?? skus.some(s => s.isMetalCard),
+        isMetalCard,
         isMultiSku,
         name: group.name,
         nameZh: group.nameZh,
-        category: meta?.category ?? 'Digital',
-        description:
-          meta?.description ??
-          'External redemption code delivered per item.',
-        descriptionZh:
-          meta?.descriptionZh ?? '每件发放一张外部兑换码，需在外部平台兑换。',
-        imageCover: meta?.imageCover ?? lead.imageCover,
-        tags: meta?.tags ?? [group.name, ...skus.map(s => s.label)],
-        isFeatured: meta?.isFeatured ?? true,
-        amountMinor: lead.amountMinor,
-        currency: lead.currency,
+        category,
+        description,
+        descriptionZh,
+        imageCover: isMetalCard
+          ? (meta?.imageCover ?? presetCover ?? skus[0].imageCover)
+          : (presetCover ?? FALLBACK_ART),
+        tags,
+        isFeatured:
+          group.featured !== undefined
+            ? group.featured
+            : (meta?.isFeatured ?? true),
+        amountMinor: cheapest.amountMinor,
+        currency: cheapest.currency,
         skus,
       }
     })
@@ -273,11 +373,6 @@ export function canonicalGroupId(rawId: string): string {
     return 'credits'
   }
   return rawId
-}
-
-export function isMetalCardId(id: string): boolean {
-  const group = canonicalGroupId(id)
-  return Boolean(PRODUCT_META[group]?.isMetalCard)
 }
 
 export function resolveItem(
@@ -318,13 +413,13 @@ export function resolveSelectedSkuMatch(
   const byDirect = item.skus.find(sku => sku.id === rawId)
   if (byDirect) return { sku: byDirect, missingRequested: false }
 
-  const mappedV2 = PREVIEW_TO_V2_SKU[rawId]
+  const mappedV2 = PREVIEW_TO_V2_SKU.get(rawId)
   if (mappedV2) {
     const match = item.skus.find(sku => sku.id === mappedV2)
     if (match) return { sku: match, missingRequested: false }
     return { sku: item.skus[0], missingRequested: true }
   }
-  const mappedPreview = V2_TO_PREVIEW_SKU[rawId]
+  const mappedPreview = V2_TO_PREVIEW_SKU.get(rawId)
   if (mappedPreview) {
     const match = item.skus.find(sku => sku.id === mappedPreview)
     if (match) return { sku: match, missingRequested: false }
@@ -336,7 +431,9 @@ export function resolveSelectedSkuMatch(
 }
 
 export function productUrl(
-  target: Pick<StorefrontItem, 'id'> | Pick<StorefrontSku, 'id' | 'productId' | 'credits'>
+  target:
+    | Pick<StorefrontItem, 'id'>
+    | Pick<StorefrontSku, 'id' | 'productId' | 'credits' | 'isMetalCard'>
 ): string {
   if ('credits' in target && target.credits !== undefined) {
     return (
@@ -344,6 +441,14 @@ export function productUrl(
       encodeURIComponent(target.productId) +
       '&pack=' +
       target.credits
+    )
+  }
+  if ('productId' in target && target.isMetalCard === false) {
+    return (
+      '/product?id=' +
+      encodeURIComponent(target.productId) +
+      '&pack=' +
+      encodeURIComponent(target.id)
     )
   }
   const groupId = 'productId' in target ? target.productId : target.id
@@ -355,7 +460,7 @@ export function skuDetailUrl(skuId: string, items: StorefrontItem[]): string {
     const match = item.skus.find(sku => sku.id === skuId)
     if (match) return productUrl(match)
   }
-  const skuMeta = SKU_META[skuId]
+  const skuMeta = SKU_META.get(skuId)
   if (skuMeta?.credits !== undefined) {
     return '/product?id=credits&pack=' + skuMeta.credits
   }
@@ -363,7 +468,7 @@ export function skuDetailUrl(skuId: string, items: StorefrontItem[]): string {
 }
 
 export function skuArt(skuId: string): string | undefined {
-  return SKU_META[skuId]?.imageCover
+  return SKU_META.get(skuId)?.imageCover
 }
 
 export function creditsBonusPercent(

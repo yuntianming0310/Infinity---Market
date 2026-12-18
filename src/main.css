@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: 'DM Sans';
-  src: url('./assets/Font/DMSans-VariableFont_opsz,wght.ttf') format('truetype');
+  src: url('./assets/Font/DMSans-Variable.woff2') format('woff2');
   font-weight: 100 1000;
   font-display: swap;
 }
@@ -129,7 +129,20 @@ main {
 }
 .page-title {
   font-size: clamp(42px, 5.7vw, 82px);
+}
+.page-title,
+.page-heading {
   margin-bottom: clamp(36px, 4vw, 64px);
+}
+.page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.page-heading .page-title {
+  margin-bottom: 0;
 }
 .button,
 .text-link,
@@ -384,6 +397,46 @@ body:has(dialog[open]) {
   position: absolute;
   right: 12px;
   top: 12px;
+}
+.account[data-member='true'] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding-block: 40px 22px;
+}
+.account[data-member='true'] h2 {
+  overflow-wrap: anywhere;
+  padding-right: 32px;
+  font: 650 30px/1.18 var(--display);
+}
+.account-email {
+  margin: 6px 0 26px;
+}
+.account[data-member='true'] [role='alert'] {
+  padding-block: 12px;
+}
+.account-orders,
+.account-signout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  font-size: 15px;
+  font-weight: 550;
+  border-top: 1px solid var(--line);
+  transition: color 180ms, background-color 180ms;
+}
+.account-orders svg:last-child {
+  margin-left: auto;
+  transition: transform 240ms var(--ease);
+}
+.account-signout {
+  color: var(--gray);
+}
+.account-signout:is(:hover, :focus-visible) {
+  color: var(--danger);
+}
+.account-orders:is(:hover, :focus-visible) svg:last-child {
+  transform: translateX(4px);
 }
 .account label {
   font-weight: 500;
@@ -974,6 +1027,15 @@ body:has(dialog[open]) {
   }
   ::view-transition-new(root) {
     animation: page-in 0.34s var(--ease) both;
+  }
+  /* Keep outgoing text out of the order list as it paints. */
+  :root:has(.inf-ord-page)::view-transition-old(root) {
+    animation-duration: 120ms;
+    animation-timing-function: ease-out;
+  }
+  :root:has(.inf-ord-page)::view-transition-new(root) {
+    animation-delay: 105ms;
+    animation-duration: 255ms;
   }
   :root:has([data-shared-card])::view-transition-old(root) {
     animation-duration: 130ms;

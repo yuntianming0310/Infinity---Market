@@ -7,7 +7,7 @@ import { useCartStore } from '@/stores/cartStore'
 import { changePreview, usePreviewCounts } from '@/stores/previewBag'
 import type { StorefrontSku } from '@/types'
 import { useAccount } from './account'
-import { previewBagProducts, skuArt } from './catalog'
+import { FALLBACK_ART, previewBagProducts, skuArt } from './catalog'
 import { useLanguage } from './preferences'
 
 export type AccountBagItem = {
@@ -36,7 +36,7 @@ function fallbackSku(skuId: string): StorefrontSku {
     category: 'Digital',
     description: '',
     descriptionZh: '',
-    imageCover: skuArt(skuId) ?? '/infinity.svg',
+    imageCover: skuArt(skuId) ?? FALLBACK_ART,
     tags: [],
     amountMinor: '0',
     currency: 'CNY',

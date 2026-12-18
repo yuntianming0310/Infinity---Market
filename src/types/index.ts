@@ -1,5 +1,6 @@
 export type Currency = 'CNY' | 'USD'
 export type ProductSource = 'v2' | 'preview'
+export type ProductTemplate = 'metal_card' | 'standard'
 export type PaymentChannel = 'alipay' | 'wxpay'
 
 export type User = {
@@ -20,6 +21,7 @@ export type CatalogSku = {
   amountMinor: string
   currency: Currency
   available: boolean
+  sortOrder?: number
 }
 
 export type CatalogProduct = {
@@ -27,6 +29,13 @@ export type CatalogProduct = {
   name: string
   nameZh: string
   art: string
+  template?: ProductTemplate
+  category?: string
+  tags?: string[]
+  description?: string
+  descriptionZh?: string
+  featured?: boolean
+  sortOrder?: number
   skus: CatalogSku[]
 }
 
@@ -135,6 +144,7 @@ export type Order = {
   needsReview: boolean
   status: OrderStatus
   paymentStatus: PaymentStatus
+  canCancel?: boolean
   paymentAttemptState?: PaymentAttemptState
   fulfillmentStatus: FulfillmentStatus
   paymentChannel?: PaymentChannel | null

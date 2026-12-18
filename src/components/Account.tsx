@@ -2,7 +2,7 @@ import { useLanguage } from '@/storefront/preferences'
 import { apiErrorCode, errorPair, previewOnly } from '@/api'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import Link from '@/components/TransitionLink'
-import { ArrowRight, X } from 'lucide-react'
+import { ArrowRight, LogOut, ReceiptText, X } from 'lucide-react'
 import { login, signup, logout } from '@/api/authentication'
 import { useAuth } from '@/providers/AuthProvider'
 
@@ -46,6 +46,7 @@ export default function AccountDialog({ onClose }: { onClose: () => void }) {
 function Account({ close }: { close: () => Promise<void> }) {
   const { t } = useLanguage()
   const { user, establishSession, clearSession, isLoading } = useAuth()
+  const [signingOut, setSigningOut] = useState(false)
   const [register, setRegister] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<[string, string] | null>(null)
@@ -81,6 +82,7 @@ function Account({ close }: { close: () => Promise<void> }) {
       if (wasSignedIn) {
         await logout()
         // Immediately wipe session & revealed codes before the dialog exit transition runs.
+        setSigningOut(true)
         clearSession()
         await close()
       } else {
@@ -96,6 +98,7 @@ function Account({ close }: { close: () => Promise<void> }) {
       }
     } catch (err) {
       if (wasSignedIn && apiErrorCode(err) === 'UNAUTHORIZED') {
+        setSigningOut(true)
         clearSession()
         await close()
         return
@@ -104,10 +107,7 @@ function Account({ close }: { close: () => Promise<void> }) {
         errorPair(
           err,
           wasSignedIn
-            ? [
-                'Couldn’t sign out. Please try again.',
-                '退出失败，请稍后重试。',
-              ]
+            ? ['Couldn’t sign out. Please try again.', '退出失败，请稍后重试。']
             : [
                 'Account services are unavailable. Please try again later.',
                 '账户服务暂时不可用，请稍后再试。',
@@ -119,7 +119,11 @@ function Account({ close }: { close: () => Promise<void> }) {
     }
   }
   return (
-    <form onSubmit={submit} className='account'>
+    <form
+      onSubmit={submit}
+      className='account'
+      data-member={Boolean(user) || signingOut}
+    >
       <button
         type='button'
         className='icon close'
@@ -129,8 +133,8 @@ function Account({ close }: { close: () => Promise<void> }) {
         <X />
       </button>
       <h2 id='account-title'>
-        {user
-          ? user.name
+        {user || signingOut
+          ? user?.name || '\u00a0'
           : register
             ? t('Create account', '注册账户')
             : t('Sign in', '登录')}
@@ -143,11 +147,11 @@ function Account({ close }: { close: () => Promise<void> }) {
           )}
         </p>
       )}
-      {user ? (
+      {user || signingOut ? (
         <>
-          <p>{user.email}</p>
+          <p className='account-email'>{user?.email || '\u00a0'}</p>
           <Link
-            className='text-link'
+            className='account-orders'
             to='/order'
             onClick={event => {
               // A route snapshot should not include the top-layer backdrop.
@@ -156,7 +160,9 @@ function Account({ close }: { close: () => Promise<void> }) {
               else link.closest('dialog')?.close()
             }}
           >
-            {t('My orders', '我的订单')} <ArrowRight />
+            <ReceiptText size={19} aria-hidden='true' />
+            {t('My orders', '我的订单')}
+            <ArrowRight size={18} aria-hidden='true' />
           </Link>
         </>
       ) : (
@@ -198,7 +204,11 @@ function Account({ close }: { close: () => Promise<void> }) {
         </>
       )}
       {error && <p role='alert'>{t(...error)}</p>}
-      <button className='button' disabled={previewOnly || pending || isLoading}>
+      <button
+        className={user || signingOut ? 'account-signout' : 'button'}
+        disabled={previewOnly || pending || isLoading}
+      >
+        {(user || signingOut) && <LogOut size={18} aria-hidden='true' />}
         {pending || isLoading
           ? t('Please wait…', '请稍候…')
           : user
@@ -207,7 +217,7 @@ function Account({ close }: { close: () => Promise<void> }) {
               ? t('Create account', '注册账户')
               : t('Sign in', '登录')}
       </button>
-      {!user && (
+      {!user && !signingOut && (
         <button
           type='button'
           disabled={pending}

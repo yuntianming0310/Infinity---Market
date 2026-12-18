@@ -2,9 +2,38 @@
 
 更新于 2026-12-18。顾客前台已接入同源 v2，结算以服务端目录为准。本机支付演示只使用隔离数据，运行方式见 [README](../README.md)。下方各轮记录保留当时的验证范围。
 
+## 取消和待核实
+
+- 顾客列表及详情必须明确返回 `canCancel: true`，并且订单开放、未付款、无需人工核查、无支付通道且尝试为 `none` 才显示取消。停售期间仍可取消。用户二次确认后 POST `/orders/:id/cancel`，不带请求体、Content-Type 或幂等键。用响应中的 `order` 更新订单。冲突或请求结果不明先核对状态。旧接口缺字段时隐藏入口。
+- 开放、未收款且没有异常实收的订单，支付尝试 `unconfirmed` 或到达 `expiresAt` 时列入「待核实」。最后 30 秒只停止发起付款。人工核查仍用 `needsReview`。两笔未结可能全在核实中，达到上限时给出订单及联系入口。
+- ops 列表和详情使用管理 API 的 `verifying`，独立于人工核查。发布顺序为后端 0009 迁移和取消权限、后端 API、前台与 ops。见[升级说明](../../Backend/docs/deploy-la.md#顾客取消订单增量升级)。
+- 本地在 dev:zpay 隔离库用合成账号验证取消与刷新、出码后到期、发起结果失联、两笔上限、管理端筛选与详情、晚到实收后从待核实移除。未使用真实收款渠道。
+
 ## 支付尝试与核实
 
 订单列表和详情支持可选的 `paymentAttemptState`。仅在开放结算、订单未付且开放、无需核查、未到截止前 30 秒时允许付款。缺字段的旧服务沿用原流程。`none` 可发起，`ready` 由买家点击继续原支付，沿用锁定渠道。`starting` 和 `unconfirmed` 只查单，展开时分别按约 2 秒、最长 30 秒和 5/10/15/30 秒间隔核实，之后可手动刷新。关闭、切换账户、离页和限流时停止。旧版 API 无法在整页刷新后判别未核实尝试，该行为依赖后端同步上线。
+
+## Phase 1 · 目录改名与文案调整（2026-12-18 验收通过）
+
+- 后端 0010 将 `gpt` 改名为 `GPT Shared Seat` / `GPT 共享席位`（说明中保留 30 天/约 5 倍 Plus 用量，订单行以「· 30 days」补足时长）、`credits` 改名为 `AI Credits` / `AI Credits`；保留 ID、label、art、价格与历史订单快照，两组 SKU revision +1 并写入审计。首页标题补充 `min-width: 0`、`text-wrap: balance` 与 `overflow-wrap: break-word` 防长标题溢出。
+- [catalog.ts](../src/storefront/catalog.ts) 的本地预览与兜底同步新名与文案：GPT 为共享/拼车席位约 5 倍 Plus 用量，AI Credits 为 K-AI 平台调用额度（不出现 sub2api）；商品描述不再写兑换码，改为详情页购买区按结算状态显示「注：发放形式为兑换码，每件一张，需在外部平台兑换。」；未知商品兜底为中性「数字商品」。移除 `SKU_META['gpt-30d']` 名称覆盖，单规格 GPT 直接读取目录名称。
+- 同步 `tests/catalog.json`、Playwright 用例、`scripts/payment-demo.mjs` 与 `previews/pricing.html`。
+- 验证：Frontend `npm run lint`、`npm run build`、Playwright 42/42；Backend Phase 1 测试与 demo；真实 Chrome 零拦截联调（`127.0.0.1:5183` -> `dev:zpay` 3102）覆盖新名、中英首页/详情文案、兑换码注释、不含 sub2api、注册→加购→报价→下单及订单快照，0 页面/控制台错误。
+
+## Phase 2 · 商品目录维护（2026-12-18 验收通过）
+
+- 目录 API 新增可选字段：商品 `description` / `descriptionZh`（0–500 码点单段纯文本，禁控制字符含换行，可空串）、`featured`、`sortOrder`，SKU `sortOrder`；仅返回已发布且至少一个在售 SKU 的商品组，组与 SKU 按 `(sortOrder, id)` 排序；停售 SKU 不返回，零库存在售 SKU 返回 `available: false`。
+- 前端 [catalog.ts](../src/storefront/catalog.ts) 改为 API 字段优先，仅在字段 `=== undefined` 时回退本地元数据（保留空串、`false`、`0`）；列表起价取全部返回 SKU 的最小金额；[products.ts](../src/storefront/products.ts) 的说明回退使用 `??`，空中文说明不回退英文；[Home](../src/pages/Home/index.tsx)/[Market](../src/pages/Market/index.tsx) 处理空目录与无精选状态；[ProductView](../src/pages/ProductView/index.tsx) 在仅剩单档 Credits 时仍保留面额与选档摘要，空描述不渲染占位段落。
+- 管理端 `/api/v2/admin/products`（GET）与 `PATCH /products/:id`、`/skus/:id`：可改商品 `name/nameZh/description/descriptionZh/featured/sortOrder/published` 与 SKU `amountMinor/active/sortOrder`，必带 `revision` 乐观锁（409 `REVISION_CONFLICT`）；改商品 `name/nameZh/published` 或 SKU `amountMinor/active` 推进对应 SKU 报价版本令 5 分钟旧报价失效，`description/featured/sortOrder` 不打断报价；`operator` 只读、`auditor` 可写并写入 `catalog.product.updated` / `catalog.sku.updated` 审计。Infinity-Panel 新增 `/products` 维护页与冲突草稿保留。
+- 验证：Frontend `npm run lint`、`npm run build`、Playwright 46/46（新增 API 字段驱动排序/精选/起价/描述、空描述保留、单档 Credits、空目录、旧服务回退用例）；Infinity-Panel `npm run lint` 0 错误 0 警告与 `npm run build`；Backend Phase 2 测试与 demo；真实 Chrome 双端零拦截验收（`127.0.0.1:5183` + `localhost:5185` -> `dev:ops` 3100）覆盖 operator 只读与 403、auditor 编辑、409 保留草稿、审计、前台排序/最小起价/空描述/精选、旧报价 409 `PRICE_CHANGED`、单档 Credits 与下架后空目录，0 页面/控制台错误。
+
+## Phase 3 · 标准商品与草稿上架（2026-12-19 验收通过）
+
+- 目录 API 新增可选字段 `template`（`metal_card` | `standard`）、`category`、`tags`；现有商品回填 `metal_card`，新建商品固定 `standard`，`art` 仅允许预置键 `standard-dark` / `standard-light`。公开目录仅返回已发布且至少有一个已发布 SKU 的商品组，且只下发已发布 SKU。
+- 管理端新增 `POST /admin/products`、`POST /admin/products/:id/skus`；SKU 生命周期为 `draft → published → archived`（已归档只能先退回草稿），草稿可预补货但前台不可见；商品与 SKU ID 全局唯一且禁 `preview-` / `credits-` 前缀，创建后不可改/删除；ZPay 短标题与禁用字符防护；改商品 `name/nameZh/published` 推进组下 SKU 报价版本，改 SKU 价格/状态推进该规格报价版本，`category/tags` 只推进商品编辑版。
+- 前端 [catalog.ts](../src/storefront/catalog.ts) 的预设映射改用 `Map` 防原型键；新增 `standard-dark.webp` / `standard-light.webp`（1680×1344 单色封面）与内联 SVG 中性占位图，移除 `/cards/` 回退；standard 商品走普通封面与通用单/多规格选择（单档保留规格名、不显示 Credit 加成、不走 CardArt/CreditArt）；[productUrl](../src/storefront/catalog.ts) 对 standard SKU 带 `&pack=<sku.id>`，无效或停售 pack 保持 `missingRequested` 报错；[Home](../src/pages/Home/index.tsx) 轮播标准商品使用普通图且不参与金属卡预加载/预热，新增 Digital 分类眉题；[OrderItemRow](../src/pages/Order/components/OrderItemRow.tsx) 优先使用已加载目录封面，再回退 `SKU_META` 与中性占位；`category`/`tags` 以 API 为准且保留空数组。
+- Infinity-Panel `/products` 增加新建标准商品与草稿 SKU 抽屉、SKU 三态流转（archived 仅可退回草稿）；库存页显示三态并允许对 draft/published 规格补货，支持 `?sku=` 预选。
+- 验证：Frontend `npm run lint`、`npm run build`、Playwright 51/51（新增 standard 单/多规格、预置与未知 art 占位、pack 直链与缺档、Digital eyebrow、API category/tags、订单缩略图与旧服务回退用例）；Infinity-Panel `npm run lint` 与 `npm run build`；Backend Phase 3 测试与 demo；真实 Chrome 双端零拦截验收（`127.0.0.1:5183` + `localhost:5185` -> `dev:ops` 3100）覆盖 `standard-dark`/`standard-light` 新建商品→草稿补货→发布→前台浏览/直链/真实下单→归档与两步恢复→全部 403/409 守卫与审计，0 页面错误、0 控制台错误、0 失效资源请求。
 
 ## 第一轮 · 已完成（2026-12-16 验收通过）
 

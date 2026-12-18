@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
-import { decodeCard } from '@/storefront/cardImages'
+import {
+  decodeCard,
+  decodeCardWithTimeout,
+  isCardReady,
+  warmCardOptions,
+} from '@/storefront/cardImages'
 import CardArt from '@/components/CardArt'
 import { cardDimensions, creditsBonusPercent } from '@/storefront/catalog'
 import { useLanguage } from '@/storefront/preferences'
@@ -57,14 +62,20 @@ function Diamonds({ from, to }: { from: StorefrontSku; to: StorefrontSku }) {
   )
 }
 
+const SWITCH_INDICATOR_DELAY_MS = 180
+const SWITCH_TIMEOUT_MS = 2500
+
 export function CreditArt({
   pack,
   shared,
+  onImageLoad,
 }: {
   pack: StorefrontSku
   shared: boolean
+  onImageLoad: (src: string) => void
 }) {
   const { displayName } = useProducts()
+  const [switching, setSwitching] = useState(false)
   const [face, setFace] = useState<{
     current: StorefrontSku
     previous?: StorefrontSku
@@ -73,19 +84,38 @@ export function CreditArt({
   })
 
   useEffect(() => {
-    if (pack.id === face.current.id) return
-    // Keep the old face visible on slow connections. Discard superseded loads.
+    if (pack.id === face.current.id) {
+      setSwitching(false)
+      return
+    }
+    if (isCardReady(pack.imageCover)) {
+      setSwitching(false)
+      setFace({ current: pack, previous: face.current })
+      return
+    }
+    // Keep the old face visible on slow connections. Discard superseded loads
+    // and fall back cleanly on timeout or error.
     let cancelled = false
-    decodeCard(pack.imageCover).then(
-      () => {
-        if (!cancelled) setFace({ current: pack, previous: face.current })
-      },
-      () => {
-        if (!cancelled) setFace({ current: pack })
+    const indicatorTimer = window.setTimeout(() => {
+      if (!cancelled) setSwitching(true)
+    }, SWITCH_INDICATOR_DELAY_MS)
+    void decodeCardWithTimeout(
+      pack.imageCover,
+      SWITCH_TIMEOUT_MS,
+      'high'
+    ).then(outcome => {
+      if (cancelled) return
+      window.clearTimeout(indicatorTimer)
+      setSwitching(false)
+      if (outcome === 'ready') {
+        setFace({ current: pack, previous: face.current })
+      } else {
+        setFace({ current: pack })
       }
-    )
+    })
     return () => {
       cancelled = true
+      window.clearTimeout(indicatorTimer)
     }
   }, [pack, face])
 
@@ -96,6 +126,8 @@ export function CreditArt({
         imageCover: face.current.imageCover,
       }}
       shared={shared}
+      switching={switching}
+      onImageLoad={onImageLoad}
     >
       {face.previous && face.previous.diamonds !== face.current.diamonds && (
         <Diamonds
@@ -149,11 +181,13 @@ const pageSize = 6
 
 export function CreditOptions({
   options,
+  faceReady,
   pack,
   pending,
   onSelect,
 }: {
   options: StorefrontSku[]
+  faceReady: boolean
   pack: StorefrontSku
   pending: boolean
   onSelect: (option: StorefrontSku) => void
@@ -172,12 +206,17 @@ export function CreditOptions({
   }, [pack.id, selectedPage])
   const pages = Math.ceil(options.length / pageSize)
   const start = page * pageSize
+  const prepared = useRef(new Set<string>())
   useEffect(() => {
-    // Bound speculative downloads even when the catalogue grows.
-    for (const option of options.slice(start, start + 4)) {
-      void decodeCard(option.imageCover, 'low').catch(() => {})
-    }
-  }, [options, start])
+    if (!faceReady) return
+    prepared.current.add(pack.imageCover)
+    const candidates = options
+      .slice(start, start + pageSize)
+      .filter(option => option.imageCover !== pack.imageCover)
+      .slice(0, 3)
+      .map(option => option.imageCover)
+    return warmCardOptions(candidates, prepared.current)
+  }, [faceReady, options, pack.imageCover, start])
 
   return (
     <div className='credit-options'>
@@ -205,12 +244,26 @@ export function CreditOptions({
               ? creditsBonusPercent(option.credits, option.amountMinor)
               : 0
           const selected = pack.id === option.id
+          function prepare() {
+            const src = option.imageCover
+            if (selected || prepared.current.has(src) || isCardReady(src))
+              return
+            void decodeCard(src, 'high').then(
+              () => prepared.current.add(src),
+              () => {}
+            )
+          }
           return (
             <button
               type='button'
               key={option.id}
               aria-pressed={selected}
               disabled={pending}
+              onPointerEnter={event => {
+                if (event.pointerType === 'mouse') prepare()
+              }}
+              onPointerDown={prepare}
+              onFocus={prepare}
               onClick={() => onSelect(option)}
             >
               <span>{displayName(option)}</span>

@@ -4,10 +4,47 @@ import type {
   CatalogResponse,
   CatalogSku,
   PaymentChannel,
+  ProductTemplate,
 } from '@/types'
 
 const minorPattern = /^\d+$/
 const validPaymentChannels = new Set<PaymentChannel>(['alipay', 'wxpay'])
+const validTemplates = new Set<ProductTemplate>(['metal_card', 'standard'])
+
+function isOptionalCategory(value: unknown): value is string | undefined {
+  return (
+    value === undefined ||
+    (typeof value === 'string' &&
+      value.length > 0 &&
+      [...value].length <= 60)
+  )
+}
+
+function isOptionalTags(value: unknown): value is string[] | undefined {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.length <= 10 &&
+      value.every(tag => typeof tag === 'string' && tag.length > 0))
+  )
+}
+
+function isOptionalDescription(value: unknown): value is string | undefined {
+  return (
+    value === undefined ||
+    (typeof value === 'string' && [...value].length <= 500)
+  )
+}
+
+function isOptionalSortOrder(value: unknown): value is number | undefined {
+  return (
+    value === undefined ||
+    (typeof value === 'number' &&
+      Number.isInteger(value) &&
+      value >= 0 &&
+      value <= 9999)
+  )
+}
 
 function isCatalogSku(value: unknown, productId: string): value is CatalogSku {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
@@ -22,7 +59,8 @@ function isCatalogSku(value: unknown, productId: string): value is CatalogSku {
     minorPattern.test(s.amountMinor) &&
     BigInt(s.amountMinor) > 0n &&
     s.currency === 'CNY' &&
-    typeof s.available === 'boolean'
+    typeof s.available === 'boolean' &&
+    isOptionalSortOrder(s.sortOrder)
   )
 }
 
@@ -35,6 +73,15 @@ function isCatalogProduct(value: unknown): value is CatalogProduct {
     typeof p.name === 'string' &&
     typeof p.nameZh === 'string' &&
     typeof p.art === 'string' &&
+    (p.template === undefined ||
+      (typeof p.template === 'string' &&
+        validTemplates.has(p.template as ProductTemplate))) &&
+    isOptionalCategory(p.category) &&
+    isOptionalTags(p.tags) &&
+    isOptionalDescription(p.description) &&
+    isOptionalDescription(p.descriptionZh) &&
+    (p.featured === undefined || typeof p.featured === 'boolean') &&
+    isOptionalSortOrder(p.sortOrder) &&
     Array.isArray(p.skus) &&
     p.skus.every(sku => isCatalogSku(sku, p.id!))
   )

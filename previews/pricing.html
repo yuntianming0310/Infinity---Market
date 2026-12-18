@@ -353,7 +353,7 @@
       <section class="offer">
         <figure class="product">
           <span class="eyebrow" id="preview"></span>
-          <img id="token" src="/cards/credits-220.webp" width="1680" height="1344" alt="" />
+          <img id="token" src="/src/assets/cards/credits-220.webp" width="1680" height="1344" alt="" />
           <figcaption id="includes"></figcaption>
         </figure>
         <div>
@@ -364,7 +364,7 @@
         </div>
       </section>
       <section class="pass">
-        <img class="calendar" width="96" height="77" src="/cards/gpt.webp" alt="" />
+        <img class="calendar" width="96" height="77" src="/src/assets/cards/gpt.webp" alt="" />
         <div class="copy">
           <h2 id="passName"></h2>
           <p id="term"></p>
@@ -452,7 +452,7 @@
         get('single').setAttribute('aria-pressed', String(!dual))
         put('lang', 'EN', '中文')
         put('preview', '定价预览', 'Pricing preview')
-        get('title').textContent = 'Infinity Credits'
+        get('title').textContent = 'AI Credits'
         put(
           'intro',
           '每 ¥1 可购 4 Credits，以下数量已含赠送部分。',
@@ -474,7 +474,7 @@
         })
         const value = amounts[selected]
         const plate = [40, 100, 220, 500].includes(value) ? 'credits-' + value : 'credits'
-        get('token').src = '/cards/' + plate + '.webp'
+        get('token').src = '/src/assets/cards/' + plate + '.webp'
         const price = buttons[selected].price
         const extra = amounts[selected] - price * 4
         get('includes').innerHTML = extra
@@ -491,7 +491,7 @@
           '</span><strong>' +
           yuan(price) +
           '</strong>'
-        put('passName', 'GPT 30 天订阅', 'GPT 30-Day Pass')
+        put('passName', 'GPT 共享席位', 'GPT Shared Seat')
         put(
           'term',
           '人民币固定价，美元金额仅供参考。',
@@ -516,8 +516,8 @@
         const combined = yuan(passPrice + price)
         put(
           'combined',
-          'GPT 30 天订阅和所选的 ' + credits(amounts[selected]) + ' 合计 ' + combined + '。',
-          'The 30-day pass and ' + credits(amounts[selected]) + ' together cost ' + combined + '.'
+          'GPT 共享席位和所选的 ' + credits(amounts[selected]) + ' 合计 ' + combined + '。',
+          'The GPT shared seat and ' + credits(amounts[selected]) + ' together cost ' + combined + '.'
         )
         put('source', '2026-12-15 中间价', 'Dec 15, 2026 reference rate')
         get('rateText').textContent =

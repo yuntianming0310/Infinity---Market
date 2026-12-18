@@ -47,7 +47,7 @@ export function useProducts() {
       lang === 'zh' ? item.nameZh || item.name : item.name,
     displayDescription: (
       item: Pick<StorefrontItem | StorefrontSku, 'description' | 'descriptionZh'>
-    ) => (lang === 'zh' ? item.descriptionZh || item.description : item.description),
+    ) => (lang === 'zh' ? (item.descriptionZh ?? item.description) : item.description),
     categoryLabel: (key: string) => t(key, translateCategory(key)),
     moneyMinor,
     cardPrice: (item: StorefrontItem) => {

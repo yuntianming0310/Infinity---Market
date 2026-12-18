@@ -10,6 +10,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "playwright test",
+    "perf": "npm run build && node scripts/measure-storefront.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

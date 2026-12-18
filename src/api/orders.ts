@@ -91,6 +91,7 @@ export function isOrder(value: unknown): value is Order {
     paymentStatuses.has(order.paymentStatus as PaymentStatus) &&
     typeof order.fulfillmentStatus === 'string' &&
     fulfillmentStatuses.has(order.fulfillmentStatus as FulfillmentStatus) &&
+    (order.canCancel === undefined || typeof order.canCancel === 'boolean') &&
     (order.paymentAttemptState === undefined ||
       attemptStates.has(order.paymentAttemptState)) &&
     channelOk &&
@@ -246,6 +247,26 @@ export async function getOrder(
     throw new Error('Invalid order response')
   }
   return res
+}
+
+export async function cancelOrder(orderId: string): Promise<Order> {
+  const config: InfinityRequestConfig = { idempotent: true }
+  const res = await axiosInstance.post<unknown, unknown>(
+    '/orders/' + encodeURIComponent(orderId) + '/cancel',
+    undefined,
+    config
+  )
+  if (
+    !res ||
+    typeof res !== 'object' ||
+    !('order' in res) ||
+    !isOrder(res.order) ||
+    res.order.id !== orderId ||
+    res.order.status !== 'closed'
+  ) {
+    throw new Error('Invalid cancellation response')
+  }
+  return res.order
 }
 
 export async function createOrder(

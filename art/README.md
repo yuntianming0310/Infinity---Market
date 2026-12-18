@@ -10,7 +10,7 @@ Run these commands from Frontend on macOS with Blender 5, Arial Bold and cwebp i
 blender=/Applications/Blender.app/Contents/MacOS/Blender
 render_card() {
   "$blender" -b --factory-startup -t 6 --python-exit-code 1 -P art/cards.py -- "$1" "$2" "/tmp/inf-$1.png" "${@:5}" &&
-    cwebp -q "$3" "/tmp/inf-$1.png" -o "public/cards/$4.webp"
+    cwebp -q "$3" "/tmp/inf-$1.png" -o "src/assets/cards/$4.webp"
 }
 render_card gpt 1680 92 gpt art/gpt.blend
 render_card 40 1680 92 credits-40 art/credits.blend
@@ -21,4 +21,4 @@ done
 render_card credits 820 94 credits
 ```
 
-`npm run showcase` runs without API requests. The two storefront entries and five purchasable preview items in `src/storefront/catalog.ts` use CNY. Each pack has its own local cart ID. The browser displays transparent WebP renders and only requests the additional denominations on the Credits page or when they appear in the bag. Account products in `npm run dev` keep their existing API pricing. Checkout remains disabled.
+`npm run showcase` runs without API requests. The two storefront entries and five purchasable preview items in `src/storefront/catalog.ts` use CNY. Each pack has its own local cart ID. The browser displays transparent WebP renders and only requests the additional denominations on the Credits page or when they appear in the bag. Account products in `npm run dev` keep their existing API pricing. Checkout follows the v2 catalogue.

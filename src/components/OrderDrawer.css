@@ -32,3 +32,14 @@
     transition: opacity 240ms ease-out 45ms;
   }
 }
+.ord-error-drawer .ord-drawer-clip {
+  display: flow-root;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ord-error-drawer[data-open='true'] p {
+    animation: error-enter 240ms var(--ease);
+  }
+  @keyframes error-enter {
+    from { opacity: 0; transform: translateY(-4px); }
+  }
+}
